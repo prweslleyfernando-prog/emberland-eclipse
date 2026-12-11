@@ -1,0 +1,678 @@
+'use strict';
+
+const S=require('./online-shared');
+const DATA=require('./online-arena-data.json');
+const {HZ,STEP,clamp}=S;
+const GEOMETRY=S.collider(DATA.walls,DATA.half);
+const SANCTUARY=S.sanctuaryCollider();
+const TRAINING_WEAPON=DATA.pool[0];
+const NAMES=['Aldren','Vesper','Kael','Mira','Brann','Sylva','Dorian','Nyx','Rowan','Tarin','Ivara','Rurik','Elowen','Soren','Maelis','Corvin','Selene','Draven','Lyra','Thorne','Cassia','Varik','Noctis'];
+const NEUTRAL={name:'Sobrevivente',skin:'base',trail:'none',dance:'victory'};
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const living=a=>!a.dead;
+const ticks=s=>Math.round(s*HZ);
+const compact=n=>Math.round(n*1000)/1000;
+const pick=(values,random)=>values[Math.floor(random()*values.length)];
+const armorDef=item=>item?DATA.armor[item.id].def+item.rank*.015:0;
+const weaponValue=i=>i?DATA.weapons[i.id].damage*DATA.weapons[i.id].scale*(1+DATA.rarityStep*i.rank):0;
+const nowLive=(a,room)=>a&&a.ghost<=room.tick;
+
+function cleanProfile(profile={}){
+  if(!profile||typeof profile!=='object')profile={};
+  const safe=(key,choices,fallback)=>choices.includes(profile[key])?profile[key]:fallback;
+  const name=typeof profile.name==='string'?Array.from(profile.name.normalize('NFKC').replace(/[\p{C}<>&]/gu,'').trim()).slice(0,22).join(''):'';
+  return {
+    name:name||NEUTRAL.name, skin:safe('skin',DATA.profile.skins,'base'),
+    trail:safe('trail',DATA.profile.trails,'none'), dance:safe('dance',DATA.profile.dances,'victory'),
+    skinTone:safe('skinTone',DATA.profile.skinTone,'#c79d74'),
+    hair:safe('hair',DATA.profile.hair,'#514033'), cloth:safe('cloth',DATA.profile.cloth,'#88785b')
+  };
+}
+
+function actor(id,profile,bot=false){
+  return {
+    id,profile,bot,x:0,y:0,a:0,hp:120,max:120,mp:100,pots:0,weapon:null,armor:null,
+    kills:0,rank:0,dead:false,ghost:0,slow:0,root:0,silence:0,evade:0,parry:0,fort:0,veil:0,
+    cd:[0,0,0,0],combo:-1,comboAt:0,ack:0,lastSequence:0,lastRequest:0,action:null,
+    input:{x:0,y:0},inputs:[],lastInput:0,hold:null,motion:null,
+    emote:null,emoji:null,watch:null,nextEmoji:0,nextEmote:0,think:0
+  };
+}
+
+class Arena {
+  constructor({random=Math.random}={}){
+    this.random=random;
+    this.tick=0;this.players=new Map();this.mobs=[];
+    this.loot=new Map();this.lootVersion=0;this.nextLoot=1;
+    this.attacks=[];this.nextAttack=1;this.events=[];this.history=[];
+    this.stage='waiting';this.geometry=SANCTUARY;this.winner=null;this.finishTick=0;
+    this.center=[(random()-.5)*48,(random()-.5)*48];
+    this.zone=S.zoneAt(DATA.zone,0,this.center);
+  }
+
+  join(id,profile){
+    if(this.stage!=='waiting'||this.players.size>=S.ROOM_SIZE||this.players.has(id))return null;
+    const p=actor(id,cleanProfile(profile));
+    const occupied=new Set([...this.players.values()].map(other=>other.sanctuaryPlace));
+    let place=0;
+    while(occupied.has(place))place++;
+    const angle=place*Math.PI/6;
+    const radius=place<12?3.25:6.55;
+    p.sanctuaryPlace=place;p.x=Math.sin(angle)*radius;p.y=Math.cos(angle)*radius;
+    p.a=Math.atan2(-p.x,-p.y);
+    p.weapon={kind:'weapon',id:TRAINING_WEAPON,rank:0};
+    p.lastInput=this.tick;
+    this.players.set(id,p);return p;
+  }
+
+  start({fillBots=true}={}){
+    if(this.stage!=='waiting'||!this.players.size)return;
+    this.soloPractice=!fillBots&&this.players.size===1;
+    this.tick=0;this.geometry=GEOMETRY;this.attacks=[];this.nextAttack=1;this.events=[];this.history=[];
+    this.zone=S.zoneAt(DATA.zone,0,this.center);
+    for(const p of this.players.values()){
+      const {lastSequence,lastRequest}=p;
+      Object.assign(p,actor(p.id,p.profile),{lastSequence,lastRequest,ack:lastSequence,hop:0,roll:0,rollAt:0});
+    }
+    for(let i=0;fillBots&&this.players.size<S.ROOM_SIZE;i++){
+      const p=actor('b'+i,cleanProfile({name:NAMES[i],skin:i%7===0?'obsidian':'base',trail:i%9===0?'eclipse':'none'}),true);
+      this.players.set(p.id,p);
+    }
+    const points=DATA.spawns.slice();
+    for(let i=points.length-1;i>0;i--){
+      const j=Math.floor(this.random()*(i+1));[points[i],points[j]]=[points[j],points[i]];
+    }
+    let i=0;
+    for(const p of this.players.values()){
+      [p.x,p.y]=points[i++];p.home=[p.x,p.y];p.ghost=ticks(5);
+      p.a=Math.atan2(-p.x,-p.y);p.side=i%2?1:-1;
+      p.nerve=.71+this.random()*.33;p.accuracy=.75+this.random()*.20;
+    }
+    for(const [x,y,type,template,site] of DATA.loot){
+      let item={...template};
+      if(item.kind==='weapon'){
+        let id=pick(DATA.pool,this.random);
+        if(id===DATA.great&&this.random()<.5)id=DATA.heavyAxe;
+        item.id=id;
+      }
+      if(item.kind==='armor')item.id=Math.floor(this.random()*DATA.armor.length);
+      this.addLoot(x,y,type,item,{site});
+    }
+    this.mobs=DATA.mobs.map(([x,y,kind,name,hp,level,elite,giant],i)=>(
+      {id:'m'+i,x,y,a:0,home:[x,y],kind,name,hp,max:hp,level,elite,giant,dead:false,slow:0,root:0,nextBite:0}
+    ));
+    this.stage='match';
+  }
+
+  input(p,message){
+    if(this.stage==='finished'||p.dead||!Number.isSafeInteger(message.seq)||message.seq<=p.lastSequence||
+      typeof message.x!=='number'||typeof message.y!=='number'||!Number.isFinite(message.x)||!Number.isFinite(message.y))return;
+    const [x,y]=S.direction(message.x,message.y);
+    p.lastSequence=message.seq;
+    if(p.inputs.length>=6)p.inputs.shift();
+    p.inputs.push({seq:message.seq,x,y});
+  }
+
+  command(p,message){
+    if(message.type==='watch'&&this.stage!=='waiting'){
+      const q=this.players.get(message.id);
+      if(p.dead&&q&&!q.dead){p.watch=q.id;p.spectating=true;}
+      return;
+    }
+    if(this.stage==='finished'||p.dead)return;
+    if(this.stage==='waiting'&&!['attack','dodge','emote'].includes(message.type))return;
+    if(message.type==='attack'){
+      const seq=message.seq;
+      if(!Number.isSafeInteger(seq)||seq<=p.lastRequest)return;
+      p.lastRequest=seq;
+      if(!this.cast(p,message.slot,message,seq))this.emit('rejected',{actor:p.id,sequence:seq});
+    }else if(message.type==='loot'){
+      if(message.down===false){p.hold=null;return;}
+      if(message.down!==true||!Number.isSafeInteger(message.id))return;
+      this.interact(p,this.loot.get(message.id));
+    }else if(message.type==='potion')this.potion(p);
+    else if(message.type==='dodge'){
+      if(!p.motion&&p.root<=this.tick&&(p.rollAt||0)<=this.tick){
+        if(p.action&&!p.action.fired)p.action=null;
+        p.rollAt=this.tick+ticks(1.15);
+        this.motion(p,Math.sin(p.a),Math.cos(p.a),2.50,ticks(.50),.20);
+        p.evade=this.tick+ticks(.21);p.roll=this.tick+ticks(.50);
+      }
+    }else if(message.type==='emote')this.emote(p,message.kind,message.id);
+  }
+
+  cast(p,slot,aim,sequence=0){
+    if(p.dead||p.root>this.tick||!Number.isInteger(slot)||slot< -1||slot>3||p.motion&&slot!==3)return false;
+    if(p.action&&slot!==3)return false;
+    if(!Number.isFinite(aim.dx)||!Number.isFinite(aim.dy))return false;
+    const wid=p.weapon?.id??DATA.bare,weapon=DATA.weapons[wid];
+    const armorId=p.armor?.id;
+    const skill=slot<0?null:slot===3?DATA.armor[armorId]?.skill:weapon.skills[slot];
+    if(slot>=0&&(!skill||p.cd[slot]>this.tick||p.mp<skill.cost||p.silence>this.tick))return false;
+    const range=skill?.range??weapon.range;
+    let [dx,dy]=S.direction(aim.dx,aim.dy,1);
+    const length=Math.hypot(dx,dy);
+    if(length>.01){dx/=length;dy/=length;}
+    else{dx=Math.sin(p.a);dy=Math.cos(p.a);}
+    let tx=p.x+dx*range,ty=p.y+dy*range;
+    if(skill?.mode==='ground'){
+      if(!Number.isFinite(aim.tx)||!Number.isFinite(aim.ty)||Math.abs(aim.tx)>=DATA.half||Math.abs(aim.ty)>=DATA.half)return false;
+      const gx=aim.tx-p.x,gy=aim.ty-p.y,d=Math.hypot(gx,gy);
+      if(d>range+.85)return false;
+      const limit=d>range?range/d:1;tx=p.x+gx*limit;ty=p.y+gy*limit;
+      if(d>.02){dx=gx/d;dy=gy/d;}
+    }
+    if(['blink','arcaneTeleport','agileDash'].includes(skill?.style)){
+      if(skill.mode!=='ground'&&Number.isFinite(aim.tx)&&Number.isFinite(aim.ty)){
+        const actual=Math.min(range,distance(p,{x:aim.tx,y:aim.ty}));
+        tx=p.x+dx*actual;ty=p.y+dy*actual;
+      }
+      if(!this.geometry.can(tx,ty,.27))return false;
+    }
+    if(slot===3){p.motion=null;p.hop=0;}
+    if(skill){p.cd[slot]=this.tick+ticks(skill.cd);p.mp-=skill.cost;}
+    else{
+      p.combo=this.tick<=p.comboAt?(p.combo+1)%(weapon.moves?.length??1):0;
+    }
+    const [wind,duration]=skill?S.castTicks(skill):S.basicTicks(weapon,p.combo);
+    if(!skill)p.comboAt=this.tick+duration+ticks(.65);
+    const angle=Math.atan2(dx,dy);
+    p.a=angle;p.veil=0;p.emote=null;p.hold=null;
+    p.action={
+      slot,wid,armorId,sequence,skill,index:p.combo,start:this.tick,fire:this.tick+wind,end:this.tick+duration,
+      angle,dx,dy,tx,ty,speed:skill?(['stream','meteorRain'].includes(skill.shape)?0:.45):weapon.shot?.[0]==='longArrow'?.55:.56,
+      powerScale:weapon.scale*(1+(p.weapon?.rank||0)*DATA.rarityStep),fired:false,
+      rewind:Number.isInteger(aim.viewTick)?clamp(this.tick-aim.viewTick,0,S.BUFFER_TICKS+1):0
+    };
+    return true;
+  }
+
+  emit(type,event){
+    this.events.push({type,tick:this.tick,...event});
+  }
+
+  emote(p,kind,id){
+    if(kind==='dance'&&DATA.profile.dances.includes(id)&&!p.action&&!p.motion&&p.nextEmote<=this.tick){
+      p.emote={id,start:this.tick,end:this.tick+ticks(4)};p.nextEmote=this.tick+ticks(1.2);
+    }else if(kind==='emoji'&&DATA.profile.emojis.includes(id)&&p.nextEmoji<=this.tick){
+      p.emoji={id,start:this.tick,end:this.tick+ticks(2.4)};p.nextEmoji=this.tick+ticks(p.bot?7:1.5);
+    }
+  }
+
+  motion(p,dx,dy,d,duration,arc=0){
+    d=this.geometry.path(p.x,p.y,dx,dy,d,.23);
+    p.motion={x:p.x,y:p.y,dx,dy,d,start:this.tick,duration,arc};
+  }
+
+  queue(e){
+    if(this.attacks.length<190)this.attacks.push({id:this.nextAttack++,start:this.tick,at:this.tick,...e});
+  }
+
+  release(p,a){
+    a.fired=true;a.speed=a.skill?.shape==='stream'?0:.68;
+    const weapon=DATA.weapons[a.wid],s=a.skill;
+    const tint=s?.tint||weapon.color,style=s?.style||'basic';
+    const base={owner:p.id,style,tint,dx:a.dx,dy:a.dy,angle:a.angle,
+      radius:s?.radius??.24,power:(s?.power??weapon.damage*(weapon.moves?.[a.index]?.[3]||1))*a.powerScale,
+      pull:s?.pull,freeze:s?.freeze,silence:s?.silence,leech:s?.leech,execute:s?.execute,cross:weapon.dual||s?.shape==='cross'};
+    const shot=(distance,speed,pierce)=>{
+      this.queue({...base,type:'shot',x:p.x,y:p.y,distance,speed,pierce,seen:new Set()});
+    };
+    const pulses=({type='area',delay=0,count=1,period=.24,range=0,arc=0,ground=false,offsets}={})=>{
+      for(let i=0;i<count;i++){
+        this.queue({...base,type,x:ground?a.tx:p.x,y:ground?a.ty:p.y,follow:!ground,
+          at:this.tick+ticks(delay+i*period),range,arc,angle:a.angle+(offsets?.[i]||0),
+          rewind:!s&&type==='cone'?a.rewind:0});
+      }
+    };
+    if(!s){
+      if(weapon.shot){
+        const [name,speed,r]=weapon.shot;base.style=name;base.tint=DATA.colors[name];base.radius=r;
+        shot(weapon.range,speed,false);
+      }else{
+        const move=weapon.moves?.[a.index];
+        const advance=this.geometry.path(p.x,p.y,a.dx,a.dy,weapon.heavy?.21:.14,.23);
+        S.slide(p,a.dx*advance,a.dy*advance,this.geometry);
+        pulses({type:'cone',range:move?.[4]||weapon.range,arc:move?.[5]||.78});
+      }
+      this.emit('attack',{actor:p.id,style:base.style,x:p.x,y:p.y});return;
+    }
+    const range=s.range;
+    switch(s.shape||s.style){
+      case 'arcaneTeleport':
+      case 'blink':
+        if(this.geometry.can(a.tx,a.ty,.27)){
+          this.emit('blink',{actor:p.id,x:p.x,y:p.y,tx:a.tx,ty:a.ty,tint});
+          p.x=a.tx;p.y=a.ty;if(s.style==='arcaneTeleport')p.evade=this.tick+ticks(.22);
+        }
+        break;
+      case 'agileDash':this.motion(p,a.dx,a.dy,Math.hypot(a.tx-p.x,a.ty-p.y),ticks(.22),.04);p.evade=this.tick+ticks(.40);break;
+      case 'fortify':p.fort=this.tick+ticks(5);break;
+      case 'shot':shot(range,s.speed,s.pierce);break;
+      case 'cone':
+      case 'cross':pulses({type:'cone',range,arc:s.radius});break;
+      case 'thrust':{
+        const path=this.geometry.path(p.x,p.y,a.dx,a.dy,range,.23);
+        this.motion(p,a.dx,a.dy,path,ticks(.20),.06);
+        if(path>.14)shot(path+.24,26,true);
+        break;
+      }
+      case 'leap':{
+        const d=Math.hypot(a.tx-p.x,a.ty-p.y);
+        const [dx,dy]=d>.01?[(a.tx-p.x)/d,(a.ty-p.y)/d]:[a.dx,a.dy];
+        this.motion(p,dx,dy,d,ticks(.37),.94);pulses({delay:.40});break;
+      }
+      case 'rollingSpin':this.motion(p,a.dx,a.dy,range,ticks(.34),.18);pulses({delay:.14,count:2,period:.21});break;
+      case 'spin':pulses({count:3,period:.20});break;
+      case 'parry':
+        p.parry=this.tick+ticks(.6);
+        pulses({type:'cone',range,arc:s.radius,delay:.6,count:3,period:.12,offsets:[-.32,.32,0]});break;
+      case 'veil':p.veil=this.tick+ticks(3);break;
+      case 'backtrap':
+        this.motion(p,-a.dx,-a.dy,range,ticks(.32),.73);
+        this.queue({...base,type:'trap',x:p.x,y:p.y,at:this.tick+ticks(.35),expires:this.tick+ticks(9)});break;
+      case 'stream':pulses({type:style==='beam'?'line':'cone',range,arc:s.radius,delay:.04,count:s.pulses,period:s.period});break;
+      case 'meteorRain':
+        for(let i=0;i<4;i++){
+          const theta=a.angle+i*2.4,d=i?range*.15:0;
+          this.queue({...base,type:'area',x:a.tx+Math.cos(theta)*d,y:a.ty+Math.sin(theta)*d,radius:1.42,
+            at:this.tick+ticks(.52+i*.19)});
+        }
+        break;
+      case 'area':pulses({ground:s.mode==='ground',delay:s.delay,count:s.pulses,period:s.period});break;
+    }
+    this.emit('attack',{actor:p.id,style,x:p.x,y:p.y});
+  }
+
+  damage(target,n,source,style){
+    if(this.stage==='waiting'||target.dead||n<=0)return 0;
+    const storm=style==='eclipse';
+    const p=this.players.has(target.id);
+    if(!storm&&p&&(!nowLive(target,this)||target.evade>this.tick||target.parry>this.tick))return 0;
+    if(!storm&&p){
+      n*=1-armorDef(target.armor);
+      if(target.weapon&&DATA.weapons[target.weapon.id].heavy)n*=.92;
+      if(target.fort>this.tick)n*=.28;
+    }
+    const took=Math.min(target.hp,n);
+    target.hp=Math.max(0,target.hp-n);target.slow=this.tick+ticks(1.2);target.veil=0;
+    if(!storm)this.emit('hit',{actor:target.id,source:source?.id,x:target.x,y:target.y,style,amount:compact(took)});
+    if(target.hp<=0)this.eliminate(target,source,style);
+    return took;
+  }
+
+  eliminate(target,source,style){
+    if(target.dead)return;
+    target.dead=true;target.action=null;target.motion=null;target.hold=null;
+    if(this.players.has(target.id)){
+      target.rank=1+Array.from(this.players.values()).filter(living).length;
+      target.watch=source&&this.players.has(source.id)&&living(source)?source.id:null;
+      if(target.weapon)this.addLoot(target.x,target.y,'drop',target.weapon);
+      if(target.armor)this.addLoot(target.x+.40,target.y,'drop',target.armor);
+      if(source&&this.players.has(source.id)){source.kills++;if(source.bot)this.emote(source,'emoji',pick(['gg','skull'],this.random));}
+      this.emit('elimination',{actor:target.id,source:source?.id,sourceName:style==='eclipse'?'Eclipse':source?.profile?.name||source?.name,rank:target.rank});
+    }else if(this.random()<.50){
+      this.addLoot(target.x,target.y,'drop',{kind:'weapon',id:pick(DATA.pool,this.random),rank:target.giant?3:0});
+    }
+  }
+
+  hit(attack,target){
+    if(this.stage==='waiting'){
+      this.emit('practiceHit',{actor:target.id,x:target.x,y:target.y,tint:attack.tint});
+      return;
+    }
+    const owner=this.players.get(attack.owner);
+    const power=attack.power*(attack.execute&&target.hp/target.max<.30?attack.execute:1);
+    const dealt=this.damage(target,power,owner,attack.style);
+    if(!dealt)return;
+    if(attack.leech&&owner&&!owner.dead)owner.hp=Math.min(owner.max,owner.hp+dealt*attack.leech);
+    if(target.dead)return;
+    if(attack.freeze){target.root=Math.max(target.root,this.tick+ticks(attack.freeze));target.motion=null;target.hop=0;}
+    if(attack.silence){
+      target.silence=this.tick+ticks(attack.silence);
+      if(target.action?.skill&&!target.action.fired)target.action=null;
+    }
+    if(attack.pull&&owner){
+      const d=distance(owner,target),advance=Math.min(attack.pull,Math.max(0,d-1.1));
+      if(advance>0){
+        S.slide(target,(owner.x-target.x)/d*advance,(owner.y-target.y)/d*advance,this.geometry);
+        this.emit('pull',{actor:target.id,x:target.x,y:target.y,tx:owner.x,ty:owner.y});
+      }
+    }
+  }
+
+  candidates(owner){
+    return [...this.players.values(),...this.mobs].filter(a=>a.id!==owner&&!a.dead&&(a.ghost===undefined||nowLive(a,this)));
+  }
+
+  spatial(e,p){
+    const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy),extra=p.giant?.37:0;
+    if(e.type==='area'||e.type==='trap')return d<=e.radius+extra&&(!e.follow||d<.01||this.geometry.path(e.x,e.y,dx/d,dy/d,d,.075)>=d);
+    if(d>e.range+extra)return false;
+    if(d<.01)return true;
+    const sx=Math.sin(e.angle),sy=Math.cos(e.angle),along=dx*sx+dy*sy;
+    const inside=e.type==='cone'?along>=d*Math.cos(e.arc):along>=0&&Math.abs(dx*sy-dy*sx)<=e.radius+extra;
+    return inside&&this.geometry.path(e.x,e.y,dx/d,dy/d,d,.075)>=d;
+  }
+
+  projectile(e,candidates){
+    const stride=Math.min(e.distance,e.speed*STEP);
+    const d=this.geometry.path(e.x,e.y,e.dx,e.dy,stride,.075),blocked=d<stride-.001;
+    const closest=[];
+    for(const target of candidates){
+      if(e.seen.has(target.id)||target.evade>this.tick)continue;
+      const vx=target.x-e.x,vy=target.y-e.y,along=vx*e.dx+vy*e.dy;
+      const radius=e.radius+(target.giant?.34:0),off=vx*e.dy-vy*e.dx,rest=radius**2-off**2;
+      if(rest<0)continue;
+      const delta=Math.sqrt(rest),entry=Math.max(0,along-delta);
+      if(along+delta>=0&&entry<=d&&(!blocked||along<=d))closest.push({target,entry});
+    }
+    closest.sort((a,b)=>a.entry-b.entry);
+    for(const {target} of closest){
+      e.seen.add(target.id);this.hit(e,target);
+      if(!e.pierce)return false;
+    }
+    e.x+=e.dx*d;e.y+=e.dy*d;e.distance-=d;
+    return !blocked&&e.distance>.001;
+  }
+
+  updateAttacks(){
+    for(const e of this.attacks){
+      const owner=this.players.get(e.owner);
+      if(e.follow&&owner){e.x=owner.x;e.y=owner.y;}
+    }
+    this.attacks=this.attacks.filter(e=>{
+      if(e.type!=='shot'&&e.at>this.tick)return true;
+      const candidates=this.candidates(e.owner);
+      if(e.type==='shot')return this.projectile(e,candidates);
+      if(e.type==='trap'&&e.expires<=this.tick)return false;
+      const positions=e.rewind?this.history.find(h=>h.tick===this.tick-e.rewind)?.positions:null;
+      let hit=false;
+      for(const p of candidates){
+        if(!this.spatial(e,positions?.get(p.id)||p))continue;
+        this.hit(e,p);hit=true;
+      }
+      if(e.type==='trap'&&!hit)return true;
+      this.emit('impact',{x:e.x,y:e.y,r:e.range||e.radius,shape:e.type,angle:e.angle,arc:e.arc,
+        radius:e.radius,tint:e.tint,style:e.style});
+      return false;
+    });
+  }
+
+  addLoot(x,y,type,item,extra={}){
+    const cache={id:this.nextLoot++,x,y,type,item:{...item},...extra};
+    this.loot.set(cache.id,cache);this.lootVersion++;return cache;
+  }
+
+  interact(p,c){
+    if(!c||c.used||c.land>this.tick||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick)return;
+    if(c.type==='chest'){
+      if(p.hold?.id!==c.id)p.hold={id:c.id,start:this.tick};
+    }else this.collect(p,c,false);
+  }
+
+  collect(p,c,automatic){
+    if(c.used||c.land>this.tick)return;
+    const item=c.item;
+    if(item.kind==='weapon'||item.kind==='armor'){
+      const old=p[item.kind];
+      if(automatic&&old||p.action||p.motion)return;
+      if(p.bot&&old&&(item.kind==='weapon'?weaponValue(item)<=weaponValue(old):armorDef(item)<=armorDef(old)))return;
+      if(old)this.addLoot(p.x+.48,p.y,'drop',old,{land:this.tick+ticks(.25)});
+      p[item.kind]={...item};p.combo=-1;
+    }else if(item.kind==='potion'){
+      if(p.pots>=(p.bot?2:6))return;p.pots++;
+    }
+    c.used=this.tick;this.lootVersion++;
+    this.emit('collect',{actor:p.id,item});
+  }
+
+  open(p,c){
+    if(c.used)return;
+    c.used=this.tick;this.lootVersion++;p.hold=null;
+    const phase=this.random()*Math.PI*2;
+    const content=[c.item,{kind:'fragment',rank:0,amount:6+4*c.item.rank},{kind:'potion',rank:0}];
+    content.forEach((item,i)=>{
+      const angle=phase+i*Math.PI*2/3,dx=Math.cos(angle),dy=Math.sin(angle);
+      const d=GEOMETRY.path(c.x,c.y,dx,dy,1.25+i*.36,.14);
+      this.addLoot(c.x+dx*d,c.y+dy*d,'drop',item,{origin:[c.x,c.y],flightStart:this.tick,land:this.tick+ticks(.56+d*.045)});
+    });
+    this.emit('chest',{actor:p.id,x:c.x,y:c.y,id:c.id});
+    if(p.bot&&c.item.rank>=2)this.emote(p,'emoji',c.item.rank===4?'crown':'fire');
+  }
+
+  updateLoot(p){
+    if(p.hold){
+      const c=this.loot.get(p.hold.id);
+      if(!c||c.used||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick)p.hold=null;
+      else if(this.tick-p.hold.start>=ticks(.8))this.open(p,c);
+    }
+    for(const c of this.loot.values()){
+      if(c.type==='drop'&&!c.used&&distance(c,p)<=.76)this.collect(p,c,true);
+    }
+  }
+
+  potion(p){
+    if(!p.pots||p.hp>=p.max||p.dead)return;
+    p.pots--;p.hp=Math.min(p.max,p.hp+45);this.emit('potion',{actor:p.id,x:p.x,y:p.y});
+  }
+
+  steerBot(p,dx,dy){
+    const [x,y]=S.direction(dx,dy),position=p.detour&&p.detour.end>this.tick?p.detour:{x,y};
+    p.input.x=S.lerp(p.input.x,position.x,.48);p.input.y=S.lerp(p.input.y,position.y,.48);
+    if(Math.hypot(x,y)<.03)p.stuck=0;
+    return position;
+  }
+
+  botStep(p){
+    if(this.tick>=p.think){
+      p.think=this.tick+4+Math.floor(this.random()*4);
+      const pool=[...this.players.values(),...this.mobs.filter(m=>m.prey===p)];
+      p.target=pool.reduce((nearest,b)=>b!==p&&!b.dead&&(!b.ghost||nowLive(b,this))&&
+        (!(b.veil>this.tick)||distance(p,b)<2.7)&&distance(p,b)<(nearest?distance(p,nearest):p.weapon?15:6.5)?b:nearest,null);
+      if(!p.target){
+        let score=35;p.goal=null;
+        for(const c of this.loot.values()){
+          const d=distance(c,p);
+          if(c.used||c.land>this.tick||d>38||distance(c,this.zone)>this.zone.r)continue;
+          const useful=c.type==='chest'||(c.item.kind==='weapon'&&weaponValue(c.item)>weaponValue(p.weapon))||
+            (c.item.kind==='armor'&&armorDef(c.item)>armorDef(p.armor))||c.item.kind==='potion'&&p.pots<2;
+          const cost=d-(c.type==='chest'&&!p.weapon?12:c.item.rank*1.7);
+          if(useful&&cost<score){score=cost;p.goal=c;}
+        }
+      }
+    }
+    const hazard=this.attacks.find(e=>e.owner!==p.id&&e.type==='area'&&distance(e,p)<e.radius+.66);
+    const other=p.target&&!p.target.dead?p.target:null,d=other?distance(p,other):Infinity;
+    const escape=hazard||p.hp/p.max<.30&&d<10*p.nerve&&other;
+    if(escape){
+      let dx=p.x-escape.x,dy=p.y-escape.y;
+      if(Math.hypot(dx,dy)<.01){dx=-Math.sin(p.a);dy=-Math.cos(p.a);}
+      const angle=Math.atan2(dx,dy);
+      if(p.armor&&p.action?.slot!==3&&p.cd[3]<=this.tick){
+        for(const turn of [0,.65,-.65,1.15,-1.15]){
+          const x=Math.sin(angle+turn),y=Math.cos(angle+turn);
+          const range=DATA.armor[p.armor.id].skill.range;
+          if(this.cast(p,3,{dx:x,dy:y,tx:p.x+x*range,ty:p.y+y*range}))break;
+        }
+      }
+      if(!p.escape)p.escape={at:this.tick,x:p.x,y:p.y};
+      return this.steerBot(p,dx*2,dy*2);
+    }
+    if(p.escape&&this.tick-p.escape.at>=ticks(.35)&&distance(p,p.escape)>3){
+      this.emote(p,'emoji','laugh');p.escape=null;
+    }
+    if(p.hp<.44*p.max&&p.pots&&d>2.7)this.potion(p);
+    if(distance(p,this.zone)>this.zone.r-1.7)return this.steerBot(p,this.zone.x-p.x,this.zone.y-p.y);
+    if(other){
+      const w=DATA.weapons[p.weapon?.id??DATA.bare],dx=(other.x-p.x)/(d||1),dy=(other.y-p.y)/(d||1);
+      if(this.tick>=(p.turnAt||0)){p.turnAt=this.tick+ticks(.8+this.random()*1.4);p.side*=-1;}
+      const reach=w.shot?w.range*.68:Math.min(w.range*.82,1.6);
+      const forward=clamp((d-reach)/(w.shot?2.4:1.3),-.86,1);
+      const strafe=p.side*(.65-.30*Math.max(0,forward));
+      if(!p.action&&!p.motion&&this.tick>=(p.nextAttack||0)){
+        const err=(this.random()+this.random()-1)*(.22+d*(1-p.accuracy)*.56);
+        const tx=other.x-dy*err,ty=other.y+dx*err;
+        const aim={dx:tx-p.x,dy:ty-p.y,tx,ty};
+        const skills=w.skills.flatMap((s,i)=>p.cd[i]<=this.tick&&s.cost<=p.mp&&
+          (s.mode==='self'?s.power>0&&d<s.radius||s.shape==='veil'&&p.hp<.55*p.max:s.shape==='backtrap'?d<3:d<s.range*.94)?[i]:[]);
+        const slot=skills.length&&(this.random()<.47||d>w.range)?pick(skills,this.random):-1;
+        const clear=d<.10||GEOMETRY.path(p.x,p.y,dx,dy,d,.075)>=d;
+        if((slot>=0&&(clear||w.skills[slot].mode==='ground')||slot<0&&d<w.range+.15&&clear)&&this.cast(p,slot,aim)){
+          p.nextAttack=this.tick+ticks(.36+this.random()*.32);
+        }
+      }
+      return this.steerBot(p,dx*forward-dy*strafe,dy*forward+dx*strafe);
+    }
+    const goal=p.goal&&!p.goal.used?p.goal:null;
+    if(goal){
+      if(distance(p,goal)<1.75){this.interact(p,goal);return this.steerBot(p,0,0);}
+      return this.steerBot(p,goal.x-p.x,goal.y-p.y);
+    }
+    if(!p.roam||this.tick>=p.roam.until||distance(p,p.roam)<1){
+      const a=this.random()*Math.PI*2,d=12+this.random()*19;
+      p.roam={x:clamp(p.x+Math.sin(a)*d,-104,104),y:clamp(p.y+Math.cos(a)*d,-104,104),until:this.tick+ticks(6)};
+    }
+    return this.steerBot(p,p.roam.x-p.x,p.roam.y-p.y);
+  }
+
+  updatePlayer(p,practice=false){
+    if(p.dead)return;
+    p.mp=Math.min(100,p.mp+STEP*9.4);
+    if(p.bot)this.botStep(p);
+    else{
+      const input=p.inputs.pop();
+      if(input){
+        p.inputs.length=0;
+        p.input=input;p.ack=input.seq;p.lastInput=this.tick;
+      }
+      if(this.tick-p.lastInput>10)p.input={x:0,y:0};
+    }
+    const x=p.x,y=p.y;
+    S.walk(p,p.input,this.geometry,this.tick);
+    const d=Math.hypot(p.x-x,p.y-y);
+    if(d>.012&&p.emote)p.emote=null;
+    if(p.bot&&Math.hypot(p.input.x,p.input.y)>.4&&!p.motion&&p.root<=this.tick){
+      p.stuck=d<.035?(p.stuck||0)+1:0;
+      if(p.stuck>=7){
+        const a=Math.atan2(p.input.x,p.input.y);
+        const options=[1.4,-1.4,2.1,-2.1].map(offset=>{
+          const x=Math.sin(a+offset),y=Math.cos(a+offset);
+          return {x,y,run:GEOMETRY.path(p.x,p.y,x,y,1.5,.22)};
+        }).sort((u,v)=>v.run-u.run);
+        p.detour={...options[0],end:this.tick+16};p.stuck=0;
+      }
+    }
+    if(p.action&&!p.action.fired&&this.tick>=p.action.fire&&p.root<=this.tick)this.release(p,p.action);
+    if(p.action&&this.tick>=p.action.end)p.action=null;
+    if(practice)return;
+    this.updateLoot(p);
+    if(this.tick>=ticks(45)&&distance(p,this.zone)>this.zone.r)this.damage(p,STEP*(3+this.tick/HZ/90),null,'eclipse');
+  }
+
+  updateMob(m){
+    if(m.dead)return;
+    const [x,y]=m.home,home={x,y},radius=m.giant?9.5:m.kind==='Lobo glacial'?8:6.7;
+    if(m.prey&&(m.prey.dead||m.prey.veil>this.tick&&distance(m.prey,m)>2||distance(m.prey,m)>radius+3||
+      distance(m.prey,home)>18)){m.prey=null;m.returning=true;m.bite=null;}
+    if(m.returning){
+      m.hp=Math.min(m.max,m.hp+m.max*.19*STEP);
+      if(distance(m,home)<.35)m.returning=false;
+      else if(m.root<=this.tick)this.moveMob(m,home,3.4);
+      return;
+    }
+    if(!m.prey&&this.tick>=(m.think||0)){
+      m.think=this.tick+5;
+      m.prey=[...this.players.values()].reduce((best,p)=>!p.dead&&p.veil<=this.tick&&
+        distance(p,m)<(best?distance(best,m):radius)&&distance(p,home)<18?p:best,null);
+    }
+    if(!m.prey)return;
+    if(m.bite){
+      if(this.tick<m.bite.at)return;
+      const cone={type:'cone',x:m.x,y:m.y,angle:m.bite.angle,arc:.75,range:m.giant?2.4:1.88};
+      if(m.root<=this.tick)for(const p of this.players.values())if(!p.dead&&this.spatial(cone,p))this.damage(p,m.giant?22:6+m.level,m,'basic');
+      m.bite=null;m.nextBite=this.tick+ticks(1.17);
+    }else if(distance(m,m.prey)>1.38){if(m.root<=this.tick)this.moveMob(m,m.prey,4.15);}
+    else if(this.tick>=m.nextBite&&m.root<=this.tick){
+      m.a=Math.atan2(m.prey.x-m.x,m.prey.y-m.y);m.bite={angle:m.a,at:this.tick+ticks(.23)};
+    }
+  }
+
+  moveMob(m,target,speed){
+    const dx=target.x-m.x,dy=target.y-m.y,d=Math.hypot(dx,dy)||1,k=Math.min(1,STEP*speed/d);
+    m.a=Math.atan2(dx,dy);S.slide(m,dx*k,dy*k,GEOMETRY,m.giant?.35:.22);
+  }
+
+  stepWarmup(){
+    this.tick++;
+    for(const p of this.players.values())this.updatePlayer(p,true);
+    this.updateAttacks();
+  }
+
+  step(){
+    if(this.stage!=='match')return;
+    this.tick++;
+    this.zone=S.zoneAt(DATA.zone,this.tick,this.center);
+    this.history.push({tick:this.tick,positions:new Map([...this.players.values()].map(p=>[p.id,{x:p.x,y:p.y,giant:false}]))});
+    if(this.history.length>8)this.history.shift();
+    for(const p of this.players.values())this.updatePlayer(p);
+    for(const m of this.mobs)this.updateMob(m);
+    this.updateAttacks();
+    if(this.tick===ticks(220)){
+      const [x,y]=DATA.spawns.find(([x,y])=>GEOMETRY.can(x,y,.4)&&Math.hypot(x-this.zone.x,y-this.zone.y)<this.zone.r*.9)||[0,12];
+      this.mobs.push({id:'boss',x,y,a:0,home:[x,y],kind:'Guardião',name:'Colosso do Eclipse',hp:320,max:320,
+        elite:true,giant:true,dead:false,level:6,slow:0,root:0,nextBite:0});
+      this.emit('boss',{x,y});
+    }
+    const alive=[...this.players.values()].filter(living);
+    if(!alive.length||alive.length===1&&!this.soloPractice){
+      this.stage='finished';this.winner=alive[0]?.id||null;this.finishTick=this.tick;
+      const winner=alive[0];
+      if(winner){winner.rank=1;winner.emote={id:winner.profile.dance,start:this.tick,end:this.tick+ticks(8)};}
+      this.emit('finished',{winner:this.winner});
+    }
+    for(const p of this.players.values()){
+      if(p.dead&&(!p.watch||this.players.get(p.watch)?.dead))p.watch=alive[0]?.id||null;
+    }
+    for(const [id,c] of this.loot){
+      if(c.used&&this.tick-c.used>ticks(4)){this.loot.delete(id);this.lootVersion++;}
+    }
+  }
+
+  disconnect(p){
+    if(this.stage==='waiting'){this.players.delete(p.id);this.attacks=this.attacks.filter(a=>a.owner!==p.id);return;}
+    if(this.stage==='match'&&!p.dead){p.hp=0;this.eliminate(p,null,'disconnect');}
+    p.watch=null;p.spectating=false;p.inputs.length=0;
+  }
+
+  snapshot(includeLoot){
+    const players=[...this.players.values()];
+    const viewers=new Map();
+    for(const a of players)if(a.spectating&&a.watch)viewers.set(a.watch,(viewers.get(a.watch)||0)+1);
+    return {
+      type:'state',tick:this.tick,stage:this.stage,zone:this.zone,winner:this.winner,events:this.events,
+      players:players.map(p=>({
+        id:p.id,x:compact(p.x),y:compact(p.y),a:compact(p.a),hp:compact(p.hp),mp:compact(p.mp),pots:p.pots,
+        dead:p.dead,rank:p.rank,kills:p.kills,ack:p.ack,w:p.weapon,r:p.armor,slow:p.slow,root:p.root,silence:p.silence,
+        parry:p.parry,fort:p.fort,veil:p.veil,evade:p.evade,roll:p.roll||0,hop:p.hop||0,cd:p.cd,hold:p.hold,
+        motion:p.motion,emote:p.emote,emoji:p.emoji,watch:p.watch,viewers:viewers.get(p.id)||0,
+        ac:p.action?{
+          slot:p.action.slot,wid:p.action.wid,armorId:p.action.armorId,sequence:p.action.sequence,index:p.action.index,
+          start:p.action.start,fire:p.action.fire,end:p.action.end,angle:p.action.angle,
+          tx:p.action.tx,ty:p.action.ty,speed:p.action.speed
+        }:null
+      })),
+      mobs:this.mobs.map(m=>[m.id,compact(m.x),compact(m.y),compact(m.a),compact(m.hp),m.dead?1:0,m.slow,m.bite?.at||0]),
+      shots:this.attacks.map(a=>({id:a.id,type:a.type,x:compact(a.x),y:compact(a.y),dx:a.dx,dy:a.dy,tint:a.tint,style:a.style,
+        radius:a.radius,start:a.start,at:a.at,owner:a.owner})),
+      lootVersion:this.lootVersion,
+      ...(includeLoot?{loot:[...this.loot.values()]}:{})
+    };
+  }
+
+  roster(){
+    return [...this.players.values()].map(p=>({id:p.id,bot:p.bot,profile:p.profile}));
+  }
+}
+
+module.exports={Arena,DATA,GEOMETRY,cleanProfile};
