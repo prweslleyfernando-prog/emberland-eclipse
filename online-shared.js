@@ -108,7 +108,7 @@
   function basicTicks(weapon,index){
     const move=weapon.moves?.[index];
     const release=move?clamp(move[2]*.47,.12,.25):weapon.shot?.[0]==='longArrow'?.19:weapon.quick?.14:.22;
-    const recovery=move?clamp((move[1]-move[2])*.70,.16,.32):.25;
+    const recovery=(move?clamp((move[1]-move[2])*.70,.16,.32):.25)+(weapon.recovery||0);
     return [Math.ceil(release*HZ),Math.ceil((release+recovery)*HZ)];
   }
 

@@ -23,12 +23,12 @@
   try{
     const saved=JSON.parse(localStorage.getItem(settingsKey)||'{}');
     if(typeof saved.url==='string')urlField.value=saved.url;
-    if(typeof saved.name==='string')nameField.value=saved.name;
+    if(typeof saved.name==='string')syncProfileName(saved.name);
     if(modeChoices.some(radio=>radio.value===saved.mode))selectedMode=saved.mode;
   }catch{}
   if(!urlField.value)urlField.value=localDefault;
   function saveSettings(){
-    try{localStorage.setItem(settingsKey,JSON.stringify({url:urlField.value.trim(),name:nameField.value.trim(),mode:selectedMode}));}catch{}
+    try{localStorage.setItem(settingsKey,JSON.stringify({url:urlField.value.trim(),name:savedProfileName,mode:selectedMode}));}catch{}
   }
   urlField.addEventListener('change',saveSettings);
   nameField.addEventListener('change',saveSettings);
@@ -187,7 +187,7 @@
     clearTimeout(online.connectionTimer);
     if(socket&&socket.readyState<2)socket.close();
     online.mode='idle';online.id=null;online.layout=null;online.latest=null;online.finished=false;online.request=null;
-    privatePanel.hidden=privateOwner.hidden=true;privateStart.disabled=false;
+    wait.classList.remove('privateWaiting');privatePanel.hidden=privateOwner.hidden=true;privateStart.disabled=false;
     online.snapshots=[];online.events=[];online.unacked=[];online.seq=0;online.attackSeq=0;clearMetrics();
     online.prediction=null;online.actors.clear();online.loot.clear();online.waitState=null;clearInteractions();online.combat=null;online.lootSeq=0;
     online.fixX=online.fixY=online.viewTick=0;resetLocalInput();online.gearKey=null;online.waitArrived=0;online.lastTeleport=0;online.effectAt=0;
@@ -241,6 +241,7 @@
     if(!waiting()||phaseBR!=='warmup')return;
     const state=online.waitState;
     if(state?.mode==='custom'){
+      wait.classList.add('privateWaiting');
       privatePanel.hidden=false;privateOwner.hidden=state.owner!==online.id;
       text($('privateRoomCode'),state.code||'');
       text($('waitCount'),'Sala personalizada · '+state.players+'/'+S.ROOM_SIZE);
@@ -248,7 +249,7 @@
       text(waitLabel,'Santuário online · pratique sem dano');
       return;
     }
-    privatePanel.hidden=true;
+    wait.classList.remove('privateWaiting');privatePanel.hidden=true;
     if(state){
       const seconds=Math.max(0,state.seconds-(performance.now()-online.waitArrived)/1000);
       text($('waitCount'),'Jogadores conectados: '+state.players+'/'+S.ROOM_SIZE);
@@ -274,7 +275,7 @@
     socket.onopen=()=>{
       if(online.socket!==socket)return;
       transmit({type:'join',version:S.VERSION,...request,profile:{
-        name:nameField.value,skin:cosProfile.skin,trail:cosProfile.trail,dance:cosProfile.dance,
+        name:savedProfileName,skin:cosProfile.skin,body:cosProfile.body,trail:cosProfile.trail,dance:cosProfile.dance,
         skinTone:freeLook.skin,hair:freeLook.hair,cloth:freeLook.cloth
       }});
     };
@@ -335,20 +336,20 @@
 
   function scene(state,self){
     clearTimeout(online.connectionTimer);online.mode='playing';sanctuaryLabels(false);focusGameplay();
-    privatePanel.hidden=privateOwner.hidden=true;
+    wait.classList.remove('privateWaiting');privatePanel.hidden=privateOwner.hidden=true;
     const oldRandom=Math.random,liveBiome=biomeAt;
     phaseBR='loading';clearInput();resetAudience();cosClearSession();cosRewarded=false;mechReset();gfReset();
     try{
       Math.random=S.worldRandom();biomeAt=brBaseBiomeAt;worldBR(online.layout.seed,true);
     }finally{Math.random=oldRandom;biomeAt=liveBiome;}
     carveBR24();makeMap();freeNeutral();
-    bots=[];enemiesLive=[];caches=[];drops=[];feed=[];eliminations=0;placeBR=0;picked=0;matchEnded=false;protect=0;
+    bots=[];enemiesLive=[];caches=[];drops=[];feedSeen.clear();$('brFeed').replaceChildren();eliminations=0;placeBR=0;picked=0;matchEnded=false;protect=0;
     Object.assign(hero,{x:self.x,y:self.y,a:self.a,netViewers:0});
     cam=[hero.x,hero.y];camReset(true);
     online.viewTick=Math.max(0,state.tick-S.BUFFER_TICKS);resetLocalInput(performance.now());online.hudAt=0;online.effectAt=0;
     phaseBR='match';paused=false;wait.hidden=waitFooter.hidden=true;
     $('eclipseLobby').hidden=true;$('overlay').hidden=false;$('brEnd').hidden=true;$('mapModal').hidden=true;
-    $('brFeed').textContent='';updateRegion(true);deviceApply();
+    feedSeen.clear();$('brFeed').replaceChildren();updateRegion(true);deviceApply();
     showToast('Partida online · '+online.layout.count+' sobreviventes');
   }
 
@@ -554,8 +555,15 @@
     online.lastTeleport=self.teleport;
     reconcile(self,frame.tick,blink);
     syncLoot(frame);
-    online.events.push(...frame.events);
     for(const event of frame.events){
+      if(event.type==='elimination'){
+        const own=event.source===online.id,victim=event.actor===online.id;
+        const source=own?'Você':event.sourceName||online.roster.get(event.source)?.profile.name||'Arena';
+        const target=victim?'Você':event.targetName||online.roster.get(event.actor)?.profile.name||'Sobrevivente';
+        logBR({id:event.actor+':'+event.tick,source,target,cause:event.cause,family:event.family,own,victim});
+        continue;
+      }
+      online.events.push(event);
       if(event.actor!==online.id)continue;
       if(event.type==='rejected')rejectAttack(event.sequence);
       else if(event.type==='lootRejected'){
@@ -779,10 +787,6 @@
           gfHitSparks.push({x,y,z:z-.5,start:gfClock,col:gfColor(e.style)});
           if(own||e.source===online.id)combatShake=Math.max(combatShake,.48);
         }
-      }else if(e.type==='elimination'){
-        const source=e.sourceName||online.roster.get(e.source)?.profile.name||'Arena';
-        const target=own?'Você':online.roster.get(e.actor)?.profile.name||'Sobrevivente';
-        if(!own)logBR((e.source===online.id?'Você':source)+' eliminou '+target);
       }else if(e.type==='collect'&&own){
         if(e.item.kind==='fragment'){cosProfile.embers+=e.item.amount;cosSave();}
         else{picked++;audioFX(e.item.kind==='potion'?'heal':'coin');}
@@ -899,7 +903,7 @@
     cam=mix(cam,[hero.x,hero.y],1-Math.exp(-dt*9));camUpdateLead(dt);updateRegion();checkOcclusion(dt);
     if(pointerAim&&aim!==null&&!touchAim)updateAim(pointerAim);
     if(camPointer&&holdingAttack)attackPointer=pick(camPointer);
-    if(!inSanctuary){predictLoot(now);updateLootPrompt();updateChestAudio();updateDoomAudio(eclipseIntensity24());}
+    if(!inSanctuary){predictLoot(now);updateLootPrompt();updateDoomAudio(eclipseIntensity24());}
     if(action||performance.now()-(online.combatHudAt||0)>=90){online.combatHudAt=performance.now();updateCombatHud();}
     cosTickParticles(dt);dirty=true;
   }
@@ -971,7 +975,7 @@
 
   basicAttack=function(p){requestAttack(base.basic,-1,[p]);};
   startSkill=function(i,p){requestAttack(base.skill,i,[i,p]);};
-  usePotion=function(){if(!playing())return base.potion();if(canInteractLoot())transmit({type:'potion'});};
+  usePotion=function(){if(!playing())return base.potion();if(phaseBR==='match'&&!paused&&!heroOut&&!gameInputBlocked())transmit({type:'potion'});};
   $('potionSlot').onclick=()=>usePotion();
   startLootInteraction=function(source){
     if(!playing())return base.interact(source);

@@ -261,7 +261,53 @@
     gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(U('objectAlpha'),1);
   }
 
-  function drawCanvasScene(center,eye,right,up){
+  const lobbyImage=new Image();
+  lobbyImage.src='assets/eclipse-courtyard.jpg';
+  let lobbyBackground,lobbyOverlay;
+
+  function coverLobby(width,height){
+    const scale=Math.max(width/lobbyImage.naturalWidth,height/lobbyImage.naturalHeight);
+    return [lobbyImage.naturalWidth*scale,lobbyImage.naturalHeight*scale];
+  }
+
+  function paintLobbyCanvas(width,height){
+    if(!lobbyOverlay)lobbyOverlay=document.createElement('canvas').getContext('2d');
+    if(lobbyOverlay.canvas.width!==width||lobbyOverlay.canvas.height!==height){
+      lobbyOverlay.canvas.width=width;lobbyOverlay.canvas.height=height;
+    }
+    const [w,h]=coverLobby(width,height);
+    c2.drawImage(lobbyImage,(width-w)/2,(height-h)*.20,w,h);
+    lobbyOverlay.putImageData(frameImage,0,0);
+    c2.drawImage(lobbyOverlay.canvas,0,0);
+  }
+
+  function paintLobbyGL(){
+    if(fileBackdrop||!lobbyImage.naturalWidth)return;
+    if(!lobbyBackground){
+      const vertex=gl.createShader(gl.VERTEX_SHADER),fragment=gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(vertex,'attribute vec2 point; varying vec2 uv; uniform vec2 crop; void main(){gl_Position=vec4(point,0.,1.);uv=vec2(.5,.20)+(vec2(point.x,-point.y)*.5+vec2(0.,.30))*crop;}');
+      gl.shaderSource(fragment,'precision mediump float; varying vec2 uv; uniform sampler2D art; void main(){gl_FragColor=texture2D(art,uv);}');
+      gl.compileShader(vertex);gl.compileShader(fragment);
+      const program=gl.createProgram();gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+      gl.deleteShader(vertex);gl.deleteShader(fragment);
+      const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+      const texture=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,lobbyImage);
+      lobbyBackground={program,buffer,texture,point:gl.getAttribLocation(program,'point'),crop:gl.getUniformLocation(program,'crop')};
+    }
+    const {program,buffer,texture,point,crop}=lobbyBackground,[w,h]=coverLobby(cv.width,cv.height);
+    gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);
+    gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bindTexture(gl.TEXTURE_2D,texture);
+    gl.enableVertexAttribArray(point);gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
+    gl.uniform2f(crop,cv.width/w,cv.height/h);gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
+  function drawCanvasScene(center,eye,right,up,lobbyStage){
     const width=cv.width,height=cv.height,pixelCount=width*height;
     if(!depthPix||depthPix.length!==pixelCount||frameImage.width!==width){
       depthPix=new Float32Array(pixelCount);frameImage=c2.createImageData(width,height);
@@ -269,7 +315,8 @@
     const pixels=new Uint32Array(frameImage.data.buffer);
     const pack=(r,g,b)=>(255<<24)|(Math.round(cl(b,0,1)*255)<<16)|(Math.round(cl(g,0,1)*255)<<8)|Math.round(cl(r,0,1)*255);
     const [bgR,bgG,bgB]=color(renderAtm.bg);
-    pixels.fill(pack(bgR,bgG,bgB));depthPix.fill(-1e10);
+    const withBackdrop=lobbyStage&&lobbyImage.naturalWidth;
+    pixels.fill(withBackdrop?0:pack(bgR,bgG,bgB));depthPix.fill(-1e10);
     const scale=height/span,halfWidth=width/2,halfHeight=height/2,far=span*.9;
     const [rx,ry,rz]=right,[ux,uy,uz]=up,[ex,ey,ez]=eye;
     const [cx,cy,cz]=center,[gr,gg,gb]=renderAtm.grade,[fr,fg,fb]=renderAtm.fog;
@@ -320,12 +367,13 @@
         painted++;
       }
     }
-    for(const chunk of visible){
+    if(!lobbyStage)for(const chunk of visible){
       raster(chunk.ground.data,true);
       if(chunk.objectCount)raster(chunk.objects);
     }
     raster(verts);
-    c2.putImageData(frameImage,0,0);
+    if(withBackdrop)paintLobbyCanvas(width,height);
+    else c2.putImageData(frameImage,0,0);
     if(diagnosticsOpen){frameTriangles=painted;frameDraws=1;}
     if(transparent.length)camDrawTransparentCanvas((x,y,z)=>{
       const dx=x-cx,dy=y-cy,dz=z-cz;
@@ -334,7 +382,34 @@
     drawEclipseCanvas();
   }
 
+  let lobbyPedestal;
+  function drawLobbyPedestal(){
+    if(!lobbyPedestal){
+      const offset=verts.length,base=heightAt(0,0)+.207;
+      for(let i=0;i<16;i++){
+        const a=(i+.5)*TAU/16,b=(i+1.5)*TAU/16;
+        const p=(angle,r,z)=>[Math.cos(angle)*r,Math.sin(angle)*r,base+z];
+        const top=p(a,1.23,0),next=p(b,1.23,0);
+        tri([0,0,base],top,next,i%4===0?'#4a4657':'#393844');
+        quad(p(a,1.30,-.24),p(b,1.30,-.24),next,top,i%2===0?'#3a3545':'#302e3c');
+        quad(p(a,1.11,.003),p(b,1.11,.003),p(b,1.062,.003),p(a,1.062,.003),'#de9c54');
+      }
+      const z=heightAt(0,0),r=1.05,sides=24;
+      for(let i=0;i<sides;i++){
+        const a=i*TAU/sides,b=(i+1)*TAU/sides;
+        const p=(angle,radius,h)=>[Math.cos(angle)*radius,Math.sin(angle)*radius,z+h];
+        quad(p(a,r,.02),p(b,r,.02),p(b,r,.22),p(a,r,.22),i%2?'#3e4051':'#4c475c');
+        tri([0,0,z+.22],p(a,r,.22),p(b,r,.22),'#595466');
+        if(i%3===0)tri(p(a,.85,.235),p(a+.06,.68,.235),p(a-.06,.68,.235),'#e29a55');
+      }
+      ring(0,0,.98,'#bc7745',.045,.235);ring(0,0,.72,'#7865bc',.025,.238);
+      lobbyPedestal=verts.slice(offset);verts.length=offset;
+    }
+    for(const value of lobbyPedestal)verts.push(value);
+  }
+
   function drawScene(){
+    const lobbyStage=phaseBR==='lobby';
     renderAtm=atmosphere();
     const {eye,right,up}=camera(),center=meteorCameraCenter(),ratio=cv.width/Math.max(1,cv.height);
     viewFrustum={center,right,up,w:span*ratio/2,h:span/2};
@@ -344,30 +419,34 @@
       return [halfWidth+(dx*right[0]+dy*right[1]+dz*right[2])*pixelScale,
         halfHeight-(dx*up[0]+dy*up[1]+dz*up[2])*pixelScale,dx*eye[0]+dy*eye[1]+dz*eye[2]];
     };
-    buildWorld(viewFrustum);
+    if(!lobbyStage)buildWorld(viewFrustum);
     if(gl){
+      gl.clearColor(...renderAtm.fog,lobbyStage&&fileBackdrop?0:1);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      if(lobbyStage)paintLobbyGL();
       gl.useProgram(prog);gl.uniform1f(U('objectAlpha'),1);
-      gl.clearColor(...renderAtm.fog,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform3fv(U('fog'),renderAtm.fog);gl.uniform3fv(U('grade'),renderAtm.grade);
       gl.uniform1f(U('haze'),renderAtm.haze);gl.uniform1f(U('farDist'),span*.9);
       gl.uniform3fv(U('center'),center);gl.uniform3fv(U('right'),right);gl.uniform3fv(U('up'),up);gl.uniform3fv(U('eye'),eye);
       gl.uniform2f(U('span'),span*ratio/2,span/2);eclipseSceneUniforms();
       gl.uniform1f(U('ecDetail'),quality.eclipse>=.8?1:0);
       gl.uniform1f(U('ecGround'),1);
-      for(const chunk of visible)if(chunk.ground.count)drawBuffer(chunk.ground.buffer,chunk.ground.count/6);
+      if(!lobbyStage)for(const chunk of visible)if(chunk.ground.count)drawBuffer(chunk.ground.buffer,chunk.ground.count/6);
       gl.uniform1f(U('ecGround'),0);
-      for(const chunk of visible)if(chunk.objectCount)drawBuffer(chunk.objectBuffer,chunk.objectCount/6);
+      if(!lobbyStage)for(const chunk of visible)if(chunk.objectCount)drawBuffer(chunk.objectBuffer,chunk.objectCount/6);
     }
     verts=dynamic;verts.length=0;gfBeginFrame();
+    if(lobbyStage)drawLobbyPedestal();
     if(!heroOut)drawCharacter(hero.x,hero.y,hero.a);
     for(const o of world.objects)if(phaseBR==='match'&&o.asset==='npc'&&Math.hypot(o.x-hero.x,o.y-hero.y)<12&&inRenderView(o.x,o.y,1)){
       drawCharacter(o.x,o.y,.5,true);
     }
-    drawEncounters();drawCombat();
+    if(!lobbyStage)drawEncounters();
+    drawCombat();
     if(gl){
       if(verts.length){stream(buf,verts);drawBuffer(buf,verts.length/6);}
       drawTransparent(eye);drawMeteorGL(center,eye,right,up);drawFeelGL(center,eye,right,up);drawEclipseGL(center,eye,right,up);
-    }else drawCanvasScene(center,eye,right,up);
+    }else drawCanvasScene(center,eye,right,up,lobbyStage);
     dirty=false;
   }
 

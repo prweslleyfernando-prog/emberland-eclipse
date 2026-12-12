@@ -13,6 +13,13 @@ const {createStream,prepareFrame,planSnapshot,record}=require('./online-replicat
 const files=new Map([
   ['/', ['index.html','text/html; charset=utf-8']],
   ['/index.html',['index.html','text/html; charset=utf-8']],
+  ['/combat-balance.js',['combat-balance.js','text/javascript; charset=utf-8']],
+  ['/identity-catalog.js',['identity-catalog.js','text/javascript; charset=utf-8']],
+  ['/identity.css',['identity.css','text/css; charset=utf-8']],
+  ['/assets/inter-latin-wght-normal.woff2',['assets/inter-latin-wght-normal.woff2','font/woff2']],
+  ['/assets/barlow-condensed-latin-700-normal.woff2',['assets/barlow-condensed-latin-700-normal.woff2','font/woff2']],
+  ['/assets/barlow-condensed-latin-800-normal.woff2',['assets/barlow-condensed-latin-800-normal.woff2','font/woff2']],
+  ['/assets/eclipse-courtyard.jpg',['assets/eclipse-courtyard.jpg','image/jpeg']],
   ['/online-shared.js',['online-shared.js','text/javascript; charset=utf-8']],
   ['/online-client.js',['online-client.js','text/javascript; charset=utf-8']],
   ['/presentation.js',['presentation.js','text/javascript; charset=utf-8']],
