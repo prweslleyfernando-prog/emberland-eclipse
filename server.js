@@ -14,7 +14,10 @@ const files=new Map([
   ['/', ['index.html','text/html; charset=utf-8']],
   ['/index.html',['index.html','text/html; charset=utf-8']],
   ['/online-shared.js',['online-shared.js','text/javascript; charset=utf-8']],
-  ['/online-client.js',['online-client.js','text/javascript; charset=utf-8']]
+  ['/online-client.js',['online-client.js','text/javascript; charset=utf-8']],
+  ['/presentation.js',['presentation.js','text/javascript; charset=utf-8']],
+  ['/mobile-hud.js',['mobile-hud.js','text/javascript; charset=utf-8']],
+  ['/mobile-hud.css',['mobile-hud.css','text/css; charset=utf-8']]
 ]);
 const maximumBuffered=256*1024;
 const send=(ws,content,control=false)=>{
@@ -44,7 +47,8 @@ function httpRequest(req,res){
   });
 }
 
-function createGameServer({autoTick=true}={}){
+function createGameServer({autoTick=true,snapshotHz=S.SNAPSHOT_HZ}={}){
+  snapshotHz=Math.max(1,Math.min(S.HZ,Math.trunc(snapshotHz)||S.SNAPSHOT_HZ));
   const httpServer=http.createServer(httpRequest);
   const sockets=new WebSocketServer({
     noServer:true,maxPayload:4096,
@@ -52,7 +56,8 @@ function createGameServer({autoTick=true}={}){
       concurrencyLimit:8,zlibDeflateOptions:{level:1}}
   });
   const rooms=new Map(),privateRooms=new Map();
-  let serverTick=0,nextRoom=1,simulationTimer=null,pingTimer=null;
+  const combat={weapons:DATA.weapons,armor:DATA.armor,bare:DATA.bare,colors:DATA.colors};
+  let serverTick=0,nextRoom=1,simulationTimer=null,pingTimer=null,stepMean=0,stepLast=0;
   const describe=room=>({type:'waiting',status:room.status,mode:room.mode,code:room.code,owner:room.owner,
     players:room.connections.size,count:S.ROOM_SIZE,
     seconds:room.mode==='custom'?null:publicReady(room)?0:Math.max(0,(room.until-serverTick)/S.HZ)});
@@ -71,7 +76,7 @@ function createGameServer({autoTick=true}={}){
   function createRoom(mode,code=null){
     const room={id:'sala-'+nextRoom++,status:S.WAITING,arena:new Arena(),connections:new Map(),
       mode,code,owner:null,fillBots:true,until:mode==='public'?serverTick+S.WAIT_TICKS:null,
-      lootVersion:-1,lootRecords:[]};
+      lootVersion:-1,lootRecords:[],frameBudget:S.HZ-snapshotHz};
     rooms.set(room.id,room);
     if(code)privateRooms.set(code,room);
     return room;
@@ -137,10 +142,17 @@ function createGameServer({autoTick=true}={}){
         if(!p){rejectRoom(ws,'Esta sala está indisponível.');return;}
         room.connections.set(ws,p);clearTimeout(joinLimit);
         if(room.mode==='custom'&&!room.owner)room.owner=p.id;
-        send(ws,{type:'welcome',version:S.VERSION,id:p.id,room:room.id,tickRate:S.HZ,wait:describe(room),roster:room.arena.roster()},true);
+        send(ws,{type:'welcome',version:S.VERSION,id:p.id,room:room.id,tickRate:S.HZ,snapshotRate:snapshotHz,combat,wait:describe(room),roster:room.arena.roster()},true);
         const entrant=JSON.stringify({type:'roster',add:[{id:p.id,bot:p.bot,profile:p.profile}]});
         for(const other of room.connections.keys())if(other!==ws)send(other,entrant,true);
         distribute(room,describe(room));
+        return;
+      }
+      if(msg.type==='ping'){
+        if(Number.isSafeInteger(msg.id)&&now-(ws.lastProbe||-1000)>=500){
+          ws.lastProbe=now;
+          send(ws,{type:'pong',id:msg.id,tick:serverTick,clock:now,queue:ws.bufferedAmount,stepMs:stepLast,stepMeanMs:stepMean});
+        }
         return;
       }
       if(msg.status!==room.status)return;
@@ -168,7 +180,7 @@ function createGameServer({autoTick=true}={}){
 
   function begin(room){
     const arena=room.arena;
-    room.status=S.IN_MATCH;
+    room.status=S.IN_MATCH;room.frameBudget=S.HZ-snapshotHz;
     arena.start({fillBots:room.fillBots});
     for(const ws of room.connections.keys())ws.stream=createStream();
     distribute(room,{type:'start',status:S.IN_MATCH,mode:room.mode,count:arena.players.size,seed:DATA.seed,half:DATA.half,walls:DATA.walls,roster:arena.roster(),
@@ -176,6 +188,7 @@ function createGameServer({autoTick=true}={}){
   }
 
   function step(){
+    const started=performance.now();
     serverTick++;
     for(const room of rooms.values()){
       const {arena}=room;
@@ -193,8 +206,10 @@ function createGameServer({autoTick=true}={}){
           for(const ws of room.connections.keys())ws.close(1000,'Partida concluída');
           removeRoom(room);continue;
         }
-        if(arena.tick%2!==0)continue;
       }
+      room.frameBudget+=arena.stage==='finished'?Math.min(snapshotHz,10):snapshotHz;
+      if(room.frameBudget<S.HZ)continue;
+      room.frameBudget-=S.HZ;
       if(room.lootVersion!==arena.lootVersion){
         room.lootVersion=arena.lootVersion;
         room.lootRecords=Array.from(arena.loot.values(),row=>record(row));
@@ -206,6 +221,8 @@ function createGameServer({autoTick=true}={}){
       }
       arena.events=[];
     }
+    stepLast=performance.now()-started;
+    stepMean=serverTick===1?stepLast:S.lerp(stepMean,stepLast,.12);
   }
 
   function startTimers(){

@@ -12,6 +12,8 @@ const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const living=a=>!a.dead;
 const ticks=s=>Math.round(s*HZ);
 const compact=n=>Math.round(n*1000)/1000;
+const lootCell=(x,y)=>x+','+y;
+const LOOT_CELL_SIZE=12;
 const pick=(values,random)=>values[Math.floor(random()*values.length)];
 const armorDef=item=>item?DATA.armor[item.id].def+item.rank*.015:0;
 const weaponValue=i=>i?DATA.weapons[i.id].damage*DATA.weapons[i.id].scale*(1+DATA.rarityStep*i.rank):0;
@@ -34,7 +36,7 @@ function actor(id,profile,bot=false){
     id,profile,bot,x:0,y:0,a:0,hp:120,max:120,mp:100,pots:0,weapon:null,armor:null,
     kills:0,rank:0,dead:false,ghost:0,slow:0,root:0,silence:0,evade:0,parry:0,fort:0,veil:0,
     cd:[0,0,0,0],combo:-1,comboAt:0,ack:0,lastSequence:0,lastRequest:0,action:null,
-    input:{x:0,y:0},inputs:[],lastInput:0,hold:null,motion:null,
+    input:{x:0,y:0},inputs:[],lastInput:0,hold:null,lastLootRequest:0,motion:null,
     emote:null,emoji:null,watch:null,nextEmoji:0,nextEmote:0,think:0
   };
 }
@@ -43,8 +45,8 @@ class Arena {
   constructor({random=Math.random}={}){
     this.random=random;
     this.tick=0;this.players=new Map();this.mobs=[];
-    this.loot=new Map();this.lootVersion=0;this.nextLoot=1;
-    this.attacks=[];this.nextAttack=1;this.events=[];this.history=[];
+    this.loot=new Map();this.lootCells=new Map();this.lootVersion=0;this.nextLoot=1;
+    this.attacks=[];this.nextAttack=1;this.nextAction=1;this.events=[];this.history=[];
     this.stage='waiting';this.geometry=SANCTUARY;this.winner=null;this.finishTick=0;
     this.center=[(random()-.5)*48,(random()-.5)*48];
     this.zone=S.zoneAt(DATA.zone,0,this.center);
@@ -71,8 +73,8 @@ class Arena {
     this.tick=0;this.geometry=GEOMETRY;this.attacks=[];this.nextAttack=1;this.events=[];this.history=[];
     this.zone=S.zoneAt(DATA.zone,0,this.center);
     for(const p of this.players.values()){
-      const {lastSequence,lastRequest}=p;
-      Object.assign(p,actor(p.id,p.profile),{lastSequence,lastRequest,ack:lastSequence,hop:0,roll:0,rollAt:0});
+      const {lastSequence,lastRequest,lastLootRequest}=p;
+      Object.assign(p,actor(p.id,p.profile),{lastSequence,lastRequest,lastLootRequest,ack:lastSequence,hop:0,roll:0,rollAt:0});
     }
     for(let i=0;fillBots&&this.players.size<S.ROOM_SIZE;i++){
       const p=actor('b'+i,cleanProfile({name:NAMES[i],skin:i%7===0?'obsidian':'base',trail:i%9===0?'eclipse':'none'}),true);
@@ -86,6 +88,7 @@ class Arena {
     for(const p of this.players.values()){
       [p.x,p.y]=points[i++];p.home=[p.x,p.y];p.ghost=ticks(5);
       p.a=Math.atan2(-p.x,-p.y);p.side=i%2?1:-1;
+      if(p.bot)p.think=i%7;
       p.nerve=.71+this.random()*.33;p.accuracy=.75+this.random()*.20;
     }
     for(const [x,y,type,template,site] of DATA.loot){
@@ -127,9 +130,15 @@ class Arena {
       p.lastRequest=seq;
       if(!this.cast(p,message.slot,message,seq))this.emit('rejected',{actor:p.id,sequence:seq});
     }else if(message.type==='loot'){
-      if(message.down===false){p.hold=null;return;}
-      if(message.down!==true||!Number.isSafeInteger(message.id))return;
-      this.interact(p,this.loot.get(message.id));
+      const {id,attempt,down}=message;
+      if(!Number.isSafeInteger(id)||!Number.isSafeInteger(attempt)||attempt<1)return;
+      if(down===false){
+        if(p.hold?.id===id&&p.hold.attempt===attempt)p.hold=null;
+        return;
+      }
+      if(down!==true||attempt<=p.lastLootRequest)return;
+      p.lastLootRequest=attempt;
+      if(!this.interact(p,this.loot.get(id),attempt))this.emit('lootRejected',{actor:p.id,id,attempt});
     }else if(message.type==='potion')this.potion(p);
     else if(message.type==='dodge'){
       if(!p.motion&&p.root<=this.tick&&(p.rollAt||0)<=this.tick){
@@ -177,11 +186,13 @@ class Arena {
     const [wind,duration]=skill?S.castTicks(skill):S.basicTicks(weapon,p.combo);
     if(!skill)p.comboAt=this.tick+duration+ticks(.65);
     const angle=Math.atan2(dx,dy);
-    p.a=angle;p.veil=0;p.emote=null;p.hold=null;
+    p.a=angle;p.veil=0;p.emote=null;
+    if(p.hold?.attempt)this.emit('lootRejected',{actor:p.id,id:p.hold.id,attempt:p.hold.attempt});
+    p.hold=null;
     p.action={
-      slot,wid,armorId,sequence,skill,index:p.combo,start:this.tick,fire:this.tick+wind,end:this.tick+duration,
+      id:this.nextAction++,slot,wid,armorId,sequence,skill,index:p.combo,start:this.tick,fire:this.tick+wind,end:this.tick+duration,
       angle,dx,dy,tx,ty,speed:skill?(['stream','meteorRain'].includes(skill.shape)?0:.45):weapon.shot?.[0]==='longArrow'?.55:.56,
-      powerScale:weapon.scale*(1+(p.weapon?.rank||0)*DATA.rarityStep),fired:false,
+      stream:skill?.shape==='stream',powerScale:weapon.scale*(1+(p.weapon?.rank||0)*DATA.rarityStep),fired:false,
       rewind:Number.isInteger(aim.viewTick)?clamp(this.tick-aim.viewTick,0,S.BUFFER_TICKS+1):0
     };
     return true;
@@ -211,77 +222,49 @@ class Arena {
   release(p,a){
     a.fired=true;a.speed=a.skill?.shape==='stream'?0:.68;
     const weapon=DATA.weapons[a.wid],s=a.skill;
-    const tint=s?.tint||weapon.color,style=s?.style||'basic';
-    const base={owner:p.id,style,tint,dx:a.dx,dy:a.dy,angle:a.angle,
-      radius:s?.radius??.24,power:(s?.power??weapon.damage*(weapon.moves?.[a.index]?.[3]||1))*a.powerScale,
-      pull:s?.pull,freeze:s?.freeze,silence:s?.silence,leech:s?.leech,execute:s?.execute,cross:weapon.dual||s?.shape==='cross'};
-    const shot=(distance,speed,pierce)=>{
-      this.queue({...base,type:'shot',x:p.x,y:p.y,distance,speed,pierce,seen:new Set()});
-    };
-    const pulses=({type='area',delay=0,count=1,period=.24,range=0,arc=0,ground=false,offsets}={})=>{
-      for(let i=0;i<count;i++){
-        this.queue({...base,type,x:ground?a.tx:p.x,y:ground?a.ty:p.y,follow:!ground,
-          at:this.tick+ticks(delay+i*period),range,arc,angle:a.angle+(offsets?.[i]||0),
-          rewind:!s&&type==='cone'?a.rewind:0});
-      }
-    };
-    if(!s){
-      if(weapon.shot){
-        const [name,speed,r]=weapon.shot;base.style=name;base.tint=DATA.colors[name];base.radius=r;
-        shot(weapon.range,speed,false);
-      }else{
-        const move=weapon.moves?.[a.index];
-        const advance=this.geometry.path(p.x,p.y,a.dx,a.dy,weapon.heavy?.21:.14,.23);
-        S.slide(p,a.dx*advance,a.dy*advance,this.geometry);
-        pulses({type:'cone',range:move?.[4]||weapon.range,arc:move?.[5]||.78});
-      }
-      this.emit('attack',{actor:p.id,style:base.style,x:p.x,y:p.y});return;
+    const tint=s?.tint||weapon.color,style=s?.style||weapon.shot?.[0]||'basic';
+    const power=(s?.power??weapon.damage*(weapon.moves?.[a.index]?.[3]||1))*a.powerScale;
+    if(!s&&!weapon.shot){
+      const advance=this.geometry.path(p.x,p.y,a.dx,a.dy,weapon.heavy?.21:.14,.23);
+      S.slide(p,a.dx*advance,a.dy*advance,this.geometry);
     }
-    const range=s.range;
-    switch(s.shape||s.style){
+    for(const plan of S.attackPackets(weapon,s,a,p,this.geometry,DATA.colors)){
+      const {delay,lifetime,...packet}=plan;
+      this.queue({...packet,owner:p.id,actionId:a.id,sequence:a.sequence,at:this.tick+ticks(delay),
+        power,pull:s?.pull,freeze:s?.freeze,silence:s?.silence,leech:s?.leech,execute:s?.execute,
+        ...(packet.type==='shot'?{seen:new Set()}:{}),
+        ...(lifetime?{expires:this.tick+ticks(lifetime)}:{}),
+        rewind:!s&&packet.type==='cone'?a.rewind:0});
+    }
+    const range=s?.range;
+    switch(s?.shape||s?.style){
       case 'arcaneTeleport':
       case 'blink':
         if(this.geometry.can(a.tx,a.ty,.27)){
-          this.emit('blink',{actor:p.id,x:p.x,y:p.y,tx:a.tx,ty:a.ty,tint});
-          p.x=a.tx;p.y=a.ty;if(s.style==='arcaneTeleport')p.evade=this.tick+ticks(.22);
+          this.emit('blink',{actor:p.id,actionId:a.id,sequence:a.sequence,x:p.x,y:p.y,tx:a.tx,ty:a.ty,tint});
+          p.x=a.tx;p.y=a.ty;p.teleport=this.tick;
+          if(s.style==='arcaneTeleport')p.evade=this.tick+ticks(.22);
         }
         break;
       case 'agileDash':this.motion(p,a.dx,a.dy,Math.hypot(a.tx-p.x,a.ty-p.y),ticks(.22),.04);p.evade=this.tick+ticks(.40);break;
       case 'fortify':p.fort=this.tick+ticks(5);break;
-      case 'shot':shot(range,s.speed,s.pierce);break;
-      case 'cone':
-      case 'cross':pulses({type:'cone',range,arc:s.radius});break;
       case 'thrust':{
         const path=this.geometry.path(p.x,p.y,a.dx,a.dy,range,.23);
         this.motion(p,a.dx,a.dy,path,ticks(.20),.06);
-        if(path>.14)shot(path+.24,26,true);
         break;
       }
       case 'leap':{
         const d=Math.hypot(a.tx-p.x,a.ty-p.y);
         const [dx,dy]=d>.01?[(a.tx-p.x)/d,(a.ty-p.y)/d]:[a.dx,a.dy];
-        this.motion(p,dx,dy,d,ticks(.37),.94);pulses({delay:.40});break;
-      }
-      case 'rollingSpin':this.motion(p,a.dx,a.dy,range,ticks(.34),.18);pulses({delay:.14,count:2,period:.21});break;
-      case 'spin':pulses({count:3,period:.20});break;
-      case 'parry':
-        p.parry=this.tick+ticks(.6);
-        pulses({type:'cone',range,arc:s.radius,delay:.6,count:3,period:.12,offsets:[-.32,.32,0]});break;
-      case 'veil':p.veil=this.tick+ticks(3);break;
-      case 'backtrap':
-        this.motion(p,-a.dx,-a.dy,range,ticks(.32),.73);
-        this.queue({...base,type:'trap',x:p.x,y:p.y,at:this.tick+ticks(.35),expires:this.tick+ticks(9)});break;
-      case 'stream':pulses({type:style==='beam'?'line':'cone',range,arc:s.radius,delay:.04,count:s.pulses,period:s.period});break;
-      case 'meteorRain':
-        for(let i=0;i<4;i++){
-          const theta=a.angle+i*2.4,d=i?range*.15:0;
-          this.queue({...base,type:'area',x:a.tx+Math.cos(theta)*d,y:a.ty+Math.sin(theta)*d,radius:1.42,
-            at:this.tick+ticks(.52+i*.19)});
-        }
+        this.motion(p,dx,dy,d,ticks(.37),.94);
         break;
-      case 'area':pulses({ground:s.mode==='ground',delay:s.delay,count:s.pulses,period:s.period});break;
+      }
+      case 'rollingSpin':this.motion(p,a.dx,a.dy,range,ticks(.34),.18);break;
+      case 'parry':p.parry=this.tick+ticks(.6);break;
+      case 'veil':p.veil=this.tick+ticks(3);break;
+      case 'backtrap':this.motion(p,-a.dx,-a.dy,range,ticks(.32),.73);break;
     }
-    this.emit('attack',{actor:p.id,style,x:p.x,y:p.y});
+    this.emit('attack',{actor:p.id,actionId:a.id,sequence:a.sequence,style,wid:a.wid,slot:a.slot,x:p.x,y:p.y});
   }
 
   damage(target,n,source,style){
@@ -368,12 +351,18 @@ class Arena {
       if(along+delta>=0&&entry<=d&&(!blocked||along<=d))closest.push({target,entry});
     }
     closest.sort((a,b)=>a.entry-b.entry);
-    for(const {target} of closest){
+    for(const {target,entry} of closest){
       e.seen.add(target.id);this.hit(e,target);
-      if(!e.pierce)return false;
+      if(!e.pierce){
+        this.emit('shotEnd',{actor:e.owner,actionId:e.actionId,sequence:e.sequence,index:e.index,
+          x:e.x+e.dx*entry,y:e.y+e.dy*entry});
+        return false;
+      }
     }
     e.x+=e.dx*d;e.y+=e.dy*d;e.distance-=d;
-    return !blocked&&e.distance>.001;
+    const active=!blocked&&e.distance>.001;
+    if(!active)this.emit('shotEnd',{actor:e.owner,actionId:e.actionId,sequence:e.sequence,index:e.index,x:e.x,y:e.y});
+    return active;
   }
 
   updateAttacks(){
@@ -393,7 +382,8 @@ class Arena {
         this.hit(e,p);hit=true;
       }
       if(e.type==='trap'&&!hit)return true;
-      this.emit('impact',{x:e.x,y:e.y,r:e.range||e.radius,shape:e.type,angle:e.angle,arc:e.arc,
+      this.emit('impact',{actor:e.owner,actionId:e.actionId,sequence:e.sequence,index:e.index,
+        x:e.x,y:e.y,r:e.range||e.radius,shape:e.type,angle:e.angle,arc:e.arc,cross:e.cross,
         radius:e.radius,tint:e.tint,style:e.style});
       return false;
     });
@@ -401,18 +391,48 @@ class Arena {
 
   addLoot(x,y,type,item,extra={}){
     const cache={id:this.nextLoot++,x,y,type,item:{...item},...extra};
-    this.loot.set(cache.id,cache);this.lootVersion++;return cache;
+    this.loot.set(cache.id,cache);
+    const key=lootCell(Math.floor(x/LOOT_CELL_SIZE),Math.floor(y/LOOT_CELL_SIZE));
+    if(!this.lootCells.has(key))this.lootCells.set(key,new Set());
+    this.lootCells.get(key).add(cache);
+    this.lootVersion++;
+    return cache;
   }
 
-  interact(p,c){
-    if(!c||c.used||c.land>this.tick||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick)return;
-    if(c.type==='chest'){
-      if(p.hold?.id!==c.id)p.hold={id:c.id,start:this.tick};
-    }else this.collect(p,c,false);
+  removeLoot(cache){
+    if(!this.loot.delete(cache.id))return;
+    const key=lootCell(Math.floor(cache.x/LOOT_CELL_SIZE),Math.floor(cache.y/LOOT_CELL_SIZE));
+    const bucket=this.lootCells.get(key);
+    if(bucket){
+      bucket.delete(cache);
+      if(!bucket.size)this.lootCells.delete(key);
+    }
+    this.lootVersion++;
   }
 
-  collect(p,c,automatic){
-    if(c.used||c.land>this.tick)return;
+  nearLoot({x,y},radius){
+    const found=[];
+    for(let i=Math.floor((x-radius)/LOOT_CELL_SIZE);i<=Math.floor((x+radius)/LOOT_CELL_SIZE);i++){
+      for(let j=Math.floor((y-radius)/LOOT_CELL_SIZE);j<=Math.floor((y+radius)/LOOT_CELL_SIZE);j++){
+        for(const cache of this.lootCells.get(lootCell(i,j))||[]){
+          if(this.loot.has(cache.id)&&!cache.used&&!(cache.land>this.tick)&&
+            (cache.x-x)**2+(cache.y-y)**2<=radius*radius)found.push(cache);
+        }
+      }
+    }
+    // Preserve the original insertion order, including ties in bot scores.
+    return found.sort((a,b)=>a.id-b.id);
+  }
+
+  interact(p,c,attempt=0){
+    if(!c||c.used||c.land>this.tick||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick)return false;
+    if(c.type!=='chest')return this.collect(p,c,false,attempt);
+    if(p.hold?.id!==c.id||p.hold.attempt!==attempt)p.hold={id:c.id,start:this.tick,attempt};
+    return true;
+  }
+
+  collect(p,c,automatic,attempt=0){
+    if(c.type==='chest'||c.used||!this.loot.has(c.id)||c.land>this.tick)return false;
     const item=c.item;
     if(item.kind==='weapon'||item.kind==='armor'){
       const old=p[item.kind];
@@ -423,12 +443,14 @@ class Arena {
     }else if(item.kind==='potion'){
       if(p.pots>=(p.bot?2:6))return;p.pots++;
     }
-    c.used=this.tick;this.lootVersion++;
-    this.emit('collect',{actor:p.id,item});
+    c.used=this.tick||1;this.removeLoot(c);
+    this.emit('collect',{actor:p.id,id:c.id,attempt,item});
+    return true;
   }
 
   open(p,c){
     if(c.used)return;
+    const attempt=p.hold?.attempt||0;
     c.used=this.tick;this.lootVersion++;p.hold=null;
     const phase=this.random()*Math.PI*2;
     const content=[c.item,{kind:'fragment',rank:0,amount:6+4*c.item.rank},{kind:'potion',rank:0}];
@@ -437,19 +459,20 @@ class Arena {
       const d=GEOMETRY.path(c.x,c.y,dx,dy,1.25+i*.36,.14);
       this.addLoot(c.x+dx*d,c.y+dy*d,'drop',item,{origin:[c.x,c.y],flightStart:this.tick,land:this.tick+ticks(.56+d*.045)});
     });
-    this.emit('chest',{actor:p.id,x:c.x,y:c.y,id:c.id});
+    this.emit('chest',{actor:p.id,x:c.x,y:c.y,id:c.id,attempt});
     if(p.bot&&c.item.rank>=2)this.emote(p,'emoji',c.item.rank===4?'crown':'fire');
   }
 
   updateLoot(p){
     if(p.hold){
       const c=this.loot.get(p.hold.id);
-      if(!c||c.used||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick)p.hold=null;
+      if(!c||c.used||distance(c,p)>2.30||p.action||p.motion||p.root>this.tick){
+        if(p.hold.attempt)this.emit('lootRejected',{actor:p.id,id:p.hold.id,attempt:p.hold.attempt});
+        p.hold=null;
+      }
       else if(this.tick-p.hold.start>=ticks(.8))this.open(p,c);
     }
-    for(const c of this.loot.values()){
-      if(c.type==='drop'&&!c.used&&distance(c,p)<=.76)this.collect(p,c,true);
-    }
+    for(const c of this.nearLoot(p,.76))if(c.type==='drop')this.collect(p,c,true);
   }
 
   potion(p){
@@ -467,14 +490,21 @@ class Arena {
   botStep(p){
     if(this.tick>=p.think){
       p.think=this.tick+4+Math.floor(this.random()*4);
-      const pool=[...this.players.values(),...this.mobs.filter(m=>m.prey===p)];
-      p.target=pool.reduce((nearest,b)=>b!==p&&!b.dead&&(!b.ghost||nowLive(b,this))&&
-        (!(b.veil>this.tick)||distance(p,b)<2.7)&&distance(p,b)<(nearest?distance(p,nearest):p.weapon?15:6.5)?b:nearest,null);
+      let nearest=null,range=(p.weapon?15:6.5)**2;
+      const consider=other=>{
+        if(other===p||other.dead||other.ghost>this.tick)return;
+        const squared=(other.x-p.x)**2+(other.y-p.y)**2;
+        if(squared>=range||other.veil>this.tick&&squared>=2.7**2)return;
+        nearest=other;range=squared;
+      };
+      for(const other of this.players.values())consider(other);
+      for(const mob of this.mobs)if(mob.prey===p)consider(mob);
+      p.target=nearest;
       if(!p.target){
         let score=35;p.goal=null;
-        for(const c of this.loot.values()){
+        for(const c of this.nearLoot(p,38)){
           const d=distance(c,p);
-          if(c.used||c.land>this.tick||d>38||distance(c,this.zone)>this.zone.r)continue;
+          if(distance(c,this.zone)>this.zone.r)continue;
           const useful=c.type==='chest'||(c.item.kind==='weapon'&&weaponValue(c.item)>weaponValue(p.weapon))||
             (c.item.kind==='armor'&&armorDef(c.item)>armorDef(p.armor))||c.item.kind==='potion'&&p.pots<2;
           const cost=d-(c.type==='chest'&&!p.weapon?12:c.item.rank*1.7);
@@ -634,8 +664,8 @@ class Arena {
     for(const p of this.players.values()){
       if(p.dead&&(!p.watch||this.players.get(p.watch)?.dead))p.watch=alive[0]?.id||null;
     }
-    for(const [id,c] of this.loot){
-      if(c.used&&this.tick-c.used>ticks(4)){this.loot.delete(id);this.lootVersion++;}
+    for(const c of this.loot.values()){
+      if(c.used&&this.tick-c.used>ticks(4))this.removeLoot(c);
     }
   }
 
@@ -655,16 +685,17 @@ class Arena {
         id:p.id,x:compact(p.x),y:compact(p.y),a:compact(p.a),hp:compact(p.hp),mp:compact(p.mp),pots:p.pots,
         dead:p.dead,rank:p.rank,kills:p.kills,ack:p.ack,w:p.weapon,r:p.armor,slow:p.slow,root:p.root,silence:p.silence,
         parry:p.parry,fort:p.fort,veil:p.veil,evade:p.evade,roll:p.roll||0,hop:p.hop||0,cd:p.cd,hold:p.hold,
-        motion:p.motion,emote:p.emote,emoji:p.emoji,watch:p.watch,viewers:viewers.get(p.id)||0,
+        motion:p.motion,teleport:p.teleport||0,emote:p.emote,emoji:p.emoji,watch:p.watch,viewers:viewers.get(p.id)||0,
         ac:p.action?{
-          slot:p.action.slot,wid:p.action.wid,armorId:p.action.armorId,sequence:p.action.sequence,index:p.action.index,
+          id:p.action.id,stream:p.action.stream,slot:p.action.slot,wid:p.action.wid,armorId:p.action.armorId,sequence:p.action.sequence,index:p.action.index,
           start:p.action.start,fire:p.action.fire,end:p.action.end,angle:p.action.angle,
           tx:p.action.tx,ty:p.action.ty,speed:p.action.speed
         }:null
       })),
       mobs:this.mobs.map(m=>[m.id,compact(m.x),compact(m.y),compact(m.a),compact(m.hp),m.dead?1:0,m.slow,m.bite?.at||0]),
       shots:this.attacks.map(a=>({id:a.id,type:a.type,x:compact(a.x),y:compact(a.y),dx:a.dx,dy:a.dy,tint:a.tint,style:a.style,
-        radius:a.radius,start:a.start,at:a.at,owner:a.owner})),
+        radius:a.radius,start:a.start,at:a.at,owner:a.owner,sequence:a.sequence,index:a.index,
+        actionId:a.actionId,speed:a.speed,distance:a.distance})),
       lootVersion:this.lootVersion,
       ...(includeLoot?{loot:[...this.loot.values()]}:{})
     };

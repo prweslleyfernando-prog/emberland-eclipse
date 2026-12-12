@@ -4,7 +4,7 @@
   else globalThis.EmberNet=api;
 })(function createSimulation(){
   'use strict';
-  const HZ=20, STEP=1/HZ, ROOM_SIZE=24, WAIT_TICKS=15*HZ, PUBLIC_MIN_HUMANS=10, BUFFER_TICKS=2, VERSION=3;
+  const HZ=20, STEP=1/HZ, ROOM_SIZE=24, WAIT_TICKS=15*HZ, PUBLIC_MIN_HUMANS=10, BUFFER_TICKS=2, SNAPSHOT_HZ=20, VERSION=4;
   const WAITING='WAITING', IN_MATCH='IN_MATCH', SANCTUARY_RADIUS=9.2;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const lerp=(a,b,f)=>a+(b-a)*f;
@@ -85,9 +85,16 @@
       return;
     }
     const [dx,dy]=direction(input.x,input.y);
-    const speed=4.6*(actor.slow>tick?.70:1)*(actor.action?.speed??1);
+    const action=actor.action;
+    const active=action&&!(tick>action.end);
+    const speed=4.6*(actor.slow>tick?.70:1)*(active?moveSpeed(action,tick):1);
     slide(actor,dx*speed*dt,dy*speed*dt,geometry);
-    if(!actor.action&&Math.hypot(dx,dy)>.02)actor.a=Math.atan2(dx,dy);
+    if(!active&&Math.hypot(dx,dy)>.02)actor.a=Math.atan2(dx,dy);
+  }
+
+  function moveSpeed(action,tick){
+    if(tick>action.fire)return action.stream?0:.68;
+    return action.speed??1;
   }
 
   function castTicks(skill){
@@ -105,6 +112,72 @@
     return [Math.ceil(release*HZ),Math.ceil((release+recovery)*HZ)];
   }
 
+  // The same release plan drives authoritative hit volumes and local-only presentation.
+  function attackPackets(weapon,skill,a,origin,geometry,colors){
+    const {x,y}=origin,{dx,dy,angle,index,tx,ty}=a;
+    const base={style:skill?.style||'basic',tint:skill?.tint||weapon.color,dx,dy,angle,
+      radius:skill?.radius??.24,cross:weapon.dual||skill?.shape==='cross'};
+    const packets=[];
+    const packet=params=>packets.push({...base,delay:0,...params,index:packets.length});
+    const shot=(distance,speed,pierce)=>packet({type:'shot',x,y,distance,speed,pierce});
+    const pulses=({type='area',delay=0,count=1,period=.24,range=0,arc=0,ground=false,offsets}={})=>{
+      for(let i=0;i<count;i++){
+        packet({type,x:ground?tx:x,y:ground?ty:y,follow:!ground,delay:delay+i*period,range,arc,
+          angle:angle+(offsets?.[i]||0)});
+      }
+    };
+    if(!skill){
+      if(weapon.shot){
+        const [name,speed,radius]=weapon.shot;
+        Object.assign(base,{style:name,tint:colors[name],radius});
+        shot(weapon.range,speed,false);
+      }else{
+        const move=weapon.moves?.[index];
+        pulses({type:'cone',range:move?.[4]||weapon.range,arc:move?.[5]||.78});
+      }
+      return packets;
+    }
+    const {range,radius,shape,style}=skill;
+    switch(shape||style){
+      case 'shot':shot(range,skill.speed,skill.pierce);break;
+      case 'cone':
+      case 'cross':pulses({type:'cone',range,arc:radius});break;
+      case 'thrust':{
+        const path=geometry.path(x,y,dx,dy,range,.23);
+        if(path>.14)shot(path+.24,26,true);
+        break;
+      }
+      case 'leap':pulses({delay:.40});break;
+      case 'rollingSpin':pulses({delay:.14,count:2,period:.21});break;
+      case 'spin':pulses({count:3,period:.20});break;
+      case 'parry':pulses({type:'cone',range,arc:radius,delay:.60,count:3,period:.12,offsets:[-.32,.32,0]});break;
+      case 'backtrap':packet({type:'trap',x,y,delay:.35,lifetime:9});break;
+      case 'stream':pulses({type:style==='beam'?'line':'cone',range,arc:radius,delay:.04,count:skill.pulses,period:skill.period});break;
+      case 'meteorRain':
+        for(let i=0;i<4;i++){
+          const theta=angle+i*2.4,d=i?range*.15:0;
+          packet({type:'area',x:tx+Math.cos(theta)*d,y:ty+Math.sin(theta)*d,radius:1.42,delay:.52+i*.19});
+        }
+        break;
+      case 'area':pulses({ground:skill.mode==='ground',delay:skill.delay,count:skill.pulses,period:skill.period});break;
+    }
+    return packets;
+  }
+
+  function predictionError(before,after,snap=false){
+    if(!before)return {x:0,y:0,distance:0,snap};
+    const x=before.x-after.x,y=before.y-after.y,distance=length(x,y);
+    return {x,y,distance,snap:snap||distance>2.25};
+  }
+
+  function presentationTick(view,latest,age,jitter,dt){
+    const estimate=latest+clamp(age,0,420)*HZ/1000;
+    const delay=clamp(100+3*jitter,100,220)*HZ/1000;
+    const target=Math.min(latest+HZ*.065,estimate-delay);
+    const rate=clamp(1+(target-view)*.11,.75,1.35);
+    return Math.max(view,Math.min(target,view+dt*HZ*rate));
+  }
+
   function zoneAt(stages,tick,center){
     const time=tick/HZ;
     let i=0;
@@ -120,5 +193,5 @@
     return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296;};
   }
 
-  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,VERSION,WAITING,IN_MATCH,clamp,lerp,angleMix,direction,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,zoneAt,worldRandom};
+  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,SNAPSHOT_HZ,VERSION,WAITING,IN_MATCH,clamp,lerp,angleMix,direction,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,attackPackets,predictionError,presentationTick,zoneAt,worldRandom};
 });

@@ -3,8 +3,8 @@
 const {WAITING,clamp}=require('./online-shared');
 const token=value=>typeof value==='object'&&value!==null?JSON.stringify(value):value;
 const round=value=>Math.round(value*1000)/1000;
-const remoteFields=['x','y','a','hp','dead','w','r','slow','veil','hop','roll','emote','emoji','viewers','ac'];
-const critical=new Set(['collect','rejected','elimination','finished','boss']);
+const remoteFields=['x','y','a','hp','dead','w','r','slow','veil','hop','roll','emote','emoji','viewers','teleport','ac'];
+const critical=new Set(['collect','chest','lootRejected','rejected','shotEnd','elimination','finished','boss']);
 
 function record(row,fields=Object.keys(row)){
   if(Array.isArray(row))return {row,key:row[0],tokens:JSON.stringify(row),x:row[1],y:row[2]};
@@ -61,8 +61,8 @@ function planSnapshot(prepared,player,status,stream,aspect){
     loot:prepared.loot.filter(entry=>inside(entry.x,entry.y))
   };
   const relevant=frame.events.filter(e=>{
-    if(e.type==='collect'||e.type==='rejected')return e.actor===player.id;
-    if(critical.has(e.type)||e.actor===player.id||e.source===player.id)return true;
+    if(e.type==='collect'||e.type==='lootRejected'||e.type==='rejected')return e.actor===player.id;
+    if(e.actor===player.id||e.source===player.id||critical.has(e.type)&&e.type!=='chest'&&e.type!=='shotEnd')return true;
     return Number.isFinite(e.x)&&Number.isFinite(e.y)&&inside(e.x,e.y);
   });
   const deadKey=prepared.dead.join('|');

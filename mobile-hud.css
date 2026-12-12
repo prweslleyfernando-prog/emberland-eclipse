@@ -1,0 +1,111 @@
+/* Landscape controls and the overlay share the same safe-area coordinate space. */
+#mobileControls,.touchEditorStage{
+ position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+ --touch-u:clamp(.72px,.245vh,1.15px);pointer-events:none;touch-action:none;
+}
+#mobileControls{z-index:9;display:block;}
+#mobileControls[hidden]{display:none!important;}
+#mobileControls #touchActions,.touchEditorStage .touchLayout{position:absolute;inset:0;display:block;pointer-events:none;}
+#mobileControls #touchStick,.touchEditorStage [data-control=stick],
+#mobileControls .touchAct,.touchEditorStage .touchAct{
+ position:absolute;left:var(--custom-x,var(--default-x));top:var(--custom-y,var(--default-y));right:auto;bottom:auto;
+ width:calc(var(--base-size)*var(--touch-u)*var(--custom-scale,1));height:calc(var(--base-size)*var(--touch-u)*var(--custom-scale,1));
+ margin:0;padding:0;transform:translate(-50%,-50%);border-radius:50%;
+ opacity:var(--custom-opacity,1);pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+ -webkit-tap-highlight-color:transparent;
+}
+:is(#mobileControls,.touchEditorStage) [data-control=stick]{
+ --base-size:112;--default-x:calc(80 * var(--touch-u));--default-y:calc(100% - 80 * var(--touch-u));
+ background:radial-gradient(circle,#2a253a50 12%,#141222ba 88%);
+ border:1px solid #dac6ff70;box-shadow:inset 0 0 0 6px #0d091d38,0 6px 24px #07050a54;
+}
+:is(#mobileControls,.touchEditorStage) .touchKnob,#mobileControls #touchKnob{
+ position:absolute;left:50%;top:50%;width:43%;height:43%;transform:translate(-50%,-50%);pointer-events:none;
+ border:1px solid #d0b6fb85;border-radius:50%;background:radial-gradient(circle at 35% 27%,#a782d9e0,#4f3965e0);
+ box-shadow:0 4px 12px #09061195;
+}
+#mobileControls #touchStick small{display:none;}
+:is(#mobileControls,.touchEditorStage) .touchAct{
+ --base-size:43;display:grid;place-items:center;isolation:isolate;overflow:hidden;
+ background:radial-gradient(circle at 50% 34%,#363048e8,#191426ec 72%);color:#f4eaff;
+ border:1px solid #caa9f28f;box-shadow:inset 0 0 0 2px #a57bd82a,0 4px 14px #08061085;
+}
+:is(#mobileControls,.touchEditorStage) .touchAct .touchIcon{display:grid;place-items:center;width:63%;height:63%;pointer-events:none;}
+:is(#mobileControls,.touchEditorStage) .touchIcon svg{width:100%;height:100%;overflow:visible;}
+:is(#mobileControls,.touchEditorStage) .touchNum,:is(#mobileControls,.touchEditorStage) .touchName{display:none;}
+:is(#mobileControls,.touchEditorStage) .touchCD{
+ position:absolute;inset:auto 0 3px;text-align:center;line-height:1;font:800 clamp(9px,2.9vh,11px)/1 system-ui;text-shadow:0 1px 4px #070510;
+}
+:is(#mobileControls,.touchEditorStage) [data-act=attack]{
+ --base-size:68;--default-x:calc(100% - 70 * var(--touch-u));--default-y:calc(100% - 65 * var(--touch-u));
+ color:#fff2ce;border-color:#ffcf88;background:radial-gradient(circle at 42% 27%,#a85331ec,#53283ae9);
+}
+:is(#mobileControls,.touchEditorStage) [data-act=s0]{--default-x:calc(100% - 164 * var(--touch-u));--default-y:calc(100% - 67 * var(--touch-u));}
+:is(#mobileControls,.touchEditorStage) [data-act=s1]{--default-x:calc(100% - 149 * var(--touch-u));--default-y:calc(100% - 116 * var(--touch-u));}
+:is(#mobileControls,.touchEditorStage) [data-act=s2]{--default-x:calc(100% - 108 * var(--touch-u));--default-y:calc(100% - 148 * var(--touch-u));}
+:is(#mobileControls,.touchEditorStage) [data-act=s3]{--default-x:calc(100% - 57 * var(--touch-u));--default-y:calc(100% - 153 * var(--touch-u));}
+:is(#mobileControls,.touchEditorStage) [data-act=potion]{
+ --base-size:35;--default-x:calc(100% - 23 * var(--touch-u));--default-y:calc(100% - 111 * var(--touch-u));color:#f99fa8;
+}
+:is(#mobileControls,.touchEditorStage) [data-act=emotes]{
+ --base-size:32;--default-x:calc(100% - 21 * var(--touch-u));--default-y:calc(100% - 23 * var(--touch-u));color:#d9c3f2;
+}
+:is(#mobileControls,.touchEditorStage) [data-act=dodge]{
+ --base-size:34;--default-x:calc(100% - 123 * var(--touch-u));--default-y:calc(100% - 23 * var(--touch-u));color:#a2dff5;
+}
+:is(#mobileControls,.touchEditorStage) [data-act=loot]{
+ --base-size:43;--default-x:50%;--default-y:calc(100% - 88 * var(--touch-u));color:#ffe2aa;border-color:#ffd28d;
+}
+#mobileControls [data-act=loot][hidden]{display:none!important;}
+#mobileControls [data-act=loot] .touchName{display:block;position:fixed;top:104%;font:700 10px/1 system-ui;color:#fff5dc;white-space:nowrap;text-shadow:0 1px 4px #000;}
+#mobileControls [data-act=loot]{overflow:visible;}
+#mobileControls [data-act=potion] .touchNum{
+ position:absolute;inset:2px 3px auto auto;display:block;font:800 9px/1 system-ui;color:#ffe3e4;
+ text-shadow:0 1px 3px #0c0711;pointer-events:none;
+}
+#mobileControls .touchAct:active,#mobileControls .touchAct.active{outline:2px solid #ead7ff;outline-offset:2px;filter:brightness(1.30);}
+#mobileControls .touchAct.locked .touchIcon{opacity:.41;}
+#mobileControls .touchAct.noMana{border-color:#81b9f2;}
+#mobileControls .touchAct.noMana::before{content:'Mana';font:700 9px/1 system-ui;position:absolute;bottom:3px;color:#b9dbfc;}
+#mobileControls .touchAct.cooling::after{
+ content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
+ background:conic-gradient(#ffd184 var(--cooling,0turn),#120f2580 0turn);
+ mask:radial-gradient(circle,transparent 59%,#000 63%);
+ -webkit-mask:radial-gradient(circle,transparent 59%,#000 63%);
+}
+#mobileControls #touchAimInfo{top:auto;bottom:calc(54 * var(--touch-u));left:50%;right:auto;transform:translateX(-50%);font-size:10px;pointer-events:none;}
+body.touch-gameplay{overscroll-behavior:none;}
+body.touch-gameplay #view,body.touch-gameplay #mobileControls,body.touch-gameplay #mini{
+ touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+body.touch-gameplay #mini{pointer-events:auto;cursor:pointer;}
+body.touch-gameplay #lootPrompt{display:none!important;}
+body.touch-gameplay #openMap{display:none!important;}
+body.touch-gameplay #lootCard{bottom:calc(125px + env(safe-area-inset-bottom));pointer-events:none;}
+#graphicsSettings{margin:12px 0 10px;}
+#graphicsSettings summary{cursor:pointer;font-weight:700;}
+#graphicsSettings p{overflow-wrap:anywhere;}
+#deviceSettings #touchEditorOpen{display:block;margin:8px 0;}
+#touchEditor{
+ box-sizing:border-box;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;
+ background:#1410226b;color:#fbf2ff;overflow:hidden;font:13px system-ui;
+}
+#touchEditor::backdrop{background:#100c1cc9;}
+.touchEditorStage .touchAct,.touchEditorStage [data-control=stick]{cursor:grab;outline:1px dashed #e8d6ff7d;outline-offset:3px;}
+.touchEditorStage .selected{outline:2px solid #ffca76;outline-offset:4px;}
+.touchEditorStage .overlap{outline-color:#ff8e8e;}
+.touchEditorTools{
+ position:absolute;z-index:1;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);
+ width:min(420px,74vw);padding:8px 10px;border:1px solid #c3a7e780;border-radius:12px;background:#21182df5;
+ display:grid;gap:6px;box-shadow:0 8px 30px #0008;
+}
+.touchEditorTools h2{margin:0;font:800 14px/1.1 system-ui;}
+.touchEditorTools p{margin:0;color:#dfd1eb;font-size:11px;}
+.touchEditorRanges{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;}
+.touchEditorRanges label{display:flex;align-items:center;gap:6px;flex:1;min-width:130px;}
+.touchEditorRanges input{width:100%;min-width:42px;accent-color:#e9ac66;}
+.touchEditorButtons{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap;}
+.touchEditorButtons button{color:#f5eaff;background:#493360;border:1px solid #a884d09c;border-radius:7px;padding:5px 8px;font:700 11px system-ui;}
+.touchEditorButtons button:last-child{background:#ffd28e;color:#2a1625;}
+#netDiagnosticsExport{display:block;margin:5px 0 0;}
+
