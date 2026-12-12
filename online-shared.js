@@ -93,14 +93,36 @@
   }
 
   function moveSpeed(action,tick){
-    if(tick>action.fire)return action.stream?0:.68;
+    if(tick>=action.fire)return action.stream?0:action.moveAfter??.68;
     return action.speed??1;
+  }
+
+  const controlGrace=1.35;
+  function frontal(angle,target,source){
+    if(!source||!Number.isFinite(source.x)||!Number.isFinite(source.y))return false;
+    const dx=source.x-target.x,dy=source.y-target.y,d=Math.hypot(dx,dy);
+    return d>.01&&dx*Math.sin(angle)+dy*Math.cos(angle)>=d*.35;
+  }
+  function guardDamage(target,source,action,now){
+    const parry=target.counterGuard;
+    if(parry&&parry.until>now&&frontal(parry.angle,target,source)){
+      parry.triggered=true;
+      return 0;
+    }
+    if(action?.skill?.guard&&!action.fired&&frontal(action.angle,target,source))return action.skill.guard;
+    return 1;
+  }
+  function healFromHit(attack,dealt){
+    if(!attack.leech||!attack.cast)return 0;
+    const heal=Math.min(dealt*attack.leech,attack.cast.healing);
+    attack.cast.healing-=heal;
+    return heal;
   }
 
   function castTicks(skill){
     const heavy=['meteor','tornado','arrows'].includes(skill.style);
     const release=heavy?clamp(skill.wind*.55,.24,.50):clamp(skill.wind*.53,.12,.25);
-    const recovery=skill.shape==='parry'?.96:skill.shape==='spin'?.65:
+    const recovery=skill.shape==='parry'?.96:skill.shape==='spin'?.65:skill.shape==='stepSweep'?.48:
       skill.shape==='stream'?.22+(skill.pulses-1)*skill.period:.32;
     return [Math.ceil(release*HZ),Math.ceil((release+recovery)*HZ)];
   }
@@ -140,8 +162,9 @@
     const {range,radius,shape,style}=skill;
     switch(shape||style){
       case 'shot':shot(range,skill.speed,skill.pierce);break;
-      case 'cone':
-      case 'cross':pulses({type:'cone',range,arc:radius});break;
+      case 'cone':pulses({type:'cone',range,arc:radius});break;
+      case 'cross':pulses({type:'cone',range,arc:radius,count:2,period:.12,offsets:[-.13,.13]});break;
+      case 'stepSweep':pulses({delay:.25});break;
       case 'thrust':{
         const path=geometry.path(x,y,dx,dy,range,.23);
         if(path>.14)shot(path+.24,26,true);
@@ -193,5 +216,5 @@
     return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296;};
   }
 
-  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,SNAPSHOT_HZ,VERSION,WAITING,IN_MATCH,clamp,lerp,angleMix,direction,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,attackPackets,predictionError,presentationTick,zoneAt,worldRandom};
+  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,SNAPSHOT_HZ,VERSION,WAITING,IN_MATCH,clamp,lerp,angleMix,direction,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,attackPackets,controlGrace,guardDamage,healFromHit,predictionError,presentationTick,zoneAt,worldRandom};
 });

@@ -2,6 +2,7 @@
 
 const S=require('./online-shared');
 const C=require('./combat-balance');
+const AI=require('./bot-ai');
 const Identity=require('./identity-catalog');
 const DATA=require('./online-arena-data.json');
 Object.assign(DATA.weapons,C.weapons);
@@ -22,7 +23,7 @@ const lootCell=(x,y)=>x+','+y;
 const LOOT_CELL_SIZE=12;
 const pick=(values,random)=>values[Math.floor(random()*values.length)];
 const armorDef=C.defense;
-const weaponValue=i=>i?C.power(i.id,i.rank,DATA.weapons[i.id].damage)/basicCycle(DATA.weapons[i.id]):0;
+const weaponValue=i=>i?C.weaponDamageUnits(i)/1000/basicCycle(DATA.weapons[i.id]):0;
 const basicCycle=w=>w.moves?w.moves.reduce((sum,_,i)=>sum+S.basicTicks(w,i)[1],0)/w.moves.length:S.basicTicks(w,0)[1];
 const nowLive=(a,room)=>a&&a.ghost<=room.tick;
 
@@ -32,7 +33,7 @@ function cleanProfile(profile={}){
   const name=C.nickname(profile.name);
   const skin=safe('skin',DATA.profile.skins,'base');
   return {
-    name:name||NEUTRAL.name,skin,body:Identity.body(profile.body,skin),
+    name:name||NEUTRAL.name,skin,body:Identity.body(profile.body,skin),back:Identity.back(profile.back),
     trail:safe('trail',DATA.profile.trails,'none'), dance:safe('dance',DATA.profile.dances,'victory'),
     skinTone:safe('skinTone',DATA.profile.skinTone,'#c79d74'),
     hair:safe('hair',DATA.profile.hair,'#514033'), cloth:safe('cloth',DATA.profile.cloth,'#88785b')
@@ -41,7 +42,7 @@ function cleanProfile(profile={}){
 
 function actor(id,profile,bot=false){
   return {
-    id,profile,bot,x:0,y:0,a:0,hp:C.rules.maxHealth,max:C.rules.maxHealth,mp:C.rules.maxMana,pots:0,nextPotion:0,weapon:null,armor:null,
+    id,profile,bot,x:0,y:0,a:0,hp:C.rules.maxHealth,max:C.rules.maxHealth,mp:C.rules.maxMana,pots:0,nextPotion:0,weapon:null,armor:null,helmet:null,
     kills:0,rank:0,dead:false,ghost:0,slow:0,root:0,silence:0,evade:0,parry:0,fort:0,veil:0,
     cd:[0,0,0,0],combo:-1,comboAt:0,ack:0,lastSequence:0,lastRequest:0,action:null,
     input:{x:0,y:0},inputs:[],lastInput:0,hold:null,lastLootRequest:0,motion:null,
@@ -53,7 +54,7 @@ class Arena {
   constructor({random=Math.random}={}){
     this.random=random;
     this.tick=0;this.players=new Map();this.mobs=[];
-    this.loot=new Map();this.lootCells=new Map();this.lootVersion=0;this.nextLoot=1;
+    this.weaponDamageUsed=new Set();this.loot=new Map();this.lootCells=new Map();this.lootVersion=0;this.nextLoot=1;
     this.attacks=[];this.nextAttack=1;this.nextAction=1;this.events=[];this.history=[];
     this.stage='waiting';this.geometry=SANCTUARY;this.winner=null;this.finishTick=0;
     this.center=[(random()-.5)*48,(random()-.5)*48];
@@ -92,11 +93,12 @@ class Arena {
     for(let i=points.length-1;i>0;i--){
       const j=Math.floor(this.random()*(i+1));[points[i],points[j]]=[points[j],points[i]];
     }
+    const profiles=AI.roster([...this.players.values()].filter(p=>p.bot).length,'mixed',this.random);
     let i=0;
     for(const p of this.players.values()){
       [p.x,p.y]=points[i++];p.home=[p.x,p.y];p.ghost=ticks(5);
       p.a=Math.atan2(-p.x,-p.y);p.side=i%2?1:-1;
-      if(p.bot){p.think=i%9;p.tier=C.botTier(Number(p.id.slice(1)));}
+      if(p.bot){p.mind=AI.mind(profiles.pop(),0,this.random);}
     }
     for(const [x,y,type,template,site] of DATA.loot){
       let item={...template};
@@ -106,7 +108,8 @@ class Arena {
         item.id=id;
       }
       if(item.kind==='armor')item.id=Math.floor(this.random()*DATA.armor.length);
-      this.addLoot(x,y,type,item,{site});
+      const loot=this.addLoot(x,y,type,item,{site});
+      if(loot.id%7===0){const d=GEOMETRY.path(x,y,1,0,1.4,.22);this.addLoot(x+d,y,'drop',C.helmetLoot(this.random));}
     }
     this.mobs=DATA.mobs.map(([x,y,kind,name,hp,level,elite,giant],i)=>(
       {id:'m'+i,x,y,a:0,home:[x,y],kind,name,hp,max:hp,level,elite,giant,dead:false,slow:0,root:0,nextBite:0}
@@ -199,7 +202,7 @@ class Arena {
     p.action={
       id:this.nextAction++,slot,wid,armorId,sequence,skill,index:p.combo,start:this.tick,fire:this.tick+wind,end:this.tick+duration,
       angle,dx,dy,tx,ty,speed:skill?(['stream','meteorRain'].includes(skill.shape)?0:.45):weapon.shot?.[0]==='longArrow'?.55:.56,
-      stream:skill?.shape==='stream',powerScale:C.power(wid,p.weapon?.rank,1),fired:false,
+      stream:skill?.shape==='stream',moveAfter:skill?.moveAfter,powerScale:C.power(wid,p.weapon?.rank,1),fired:false,
       rewind:Number.isInteger(aim.viewTick)?clamp(this.tick-aim.viewTick,0,S.BUFFER_TICKS+1):0
     };
     return true;
@@ -230,15 +233,20 @@ class Arena {
     a.fired=true;a.speed=a.skill?.shape==='stream'?0:.68;
     const weapon=DATA.weapons[a.wid],s=a.skill;
     const tint=s?.tint||weapon.color,style=s?.style||weapon.shot?.[0]||'basic';
-    const power=(s?.power??weapon.damage*(weapon.moves?.[a.index]?.[3]||1))*a.powerScale;
+    const power=s?s.power*a.powerScale:C.weaponDamageUnits(p.weapon,a.wid)/1000*(weapon.moves?.[a.index]?.[3]||1);
     if(!s&&!weapon.shot){
       const advance=this.geometry.path(p.x,p.y,a.dx,a.dy,weapon.heavy?.21:.14,.23);
       S.slide(p,a.dx*advance,a.dy*advance,this.geometry);
+    }
+    const cast={healing:s?.leechCap??Infinity,triggered:false};
+    if(s?.shape==='parry'){
+      cast.until=this.tick+ticks(.60);cast.angle=a.angle;p.counterGuard=a.counter=cast;
     }
     for(const plan of S.attackPackets(weapon,s,a,p,this.geometry,DATA.colors)){
       const {delay,lifetime,...packet}=plan;
       this.queue({...packet,owner:p.id,wid:a.wid,actionId:a.id,sequence:a.sequence,at:this.tick+ticks(delay),
         power,pull:s?.pull,freeze:s?.freeze,silence:s?.silence,leech:s?.leech,execute:s?.execute,
+        breach:s?.breach,slow:s?.slow,push:s?.push,cast,
         ...(packet.type==='shot'?{seen:new Set()}:{}),
         ...(lifetime?{expires:this.tick+ticks(lifetime)}:{}),
         rewind:!s&&packet.type==='cone'?a.rewind:0});
@@ -266,6 +274,8 @@ class Arena {
         this.motion(p,dx,dy,d,ticks(.37),.94);
         break;
       }
+      case 'stepSweep':
+      case 'shadowStep':this.motion(p,a.dx,a.dy,Math.min(range,distance(p,{x:a.tx,y:a.ty})),ticks(.22),.04);break;
       case 'rollingSpin':this.motion(p,a.dx,a.dy,range,ticks(.34),.18);break;
       case 'parry':p.parry=this.tick+ticks(.6);break;
       case 'veil':p.veil=this.tick+ticks(3);break;
@@ -278,10 +288,16 @@ class Arena {
     if(this.stage==='waiting'||target.dead||n<=0)return 0;
     const storm=style==='eclipse';
     const p=this.players.has(target.id);
-    if(!storm&&p&&(!nowLive(target,this)||target.evade>this.tick||target.parry>this.tick))return 0;
-    if(!storm&&p)n*=C.mitigation(target.armor,target.weapon?.id,target.fort>this.tick);
+    if(!storm&&p&&(!nowLive(target,this)||target.evade>this.tick))return 0;
+    if(!storm&&p){
+      const guard=S.guardDamage(target,source,target.action,this.tick);
+      if(guard<1)this.combatFeedback(target,guard===0?'parry':'block',source);
+      n*=guard;
+      if(!n)return 0;
+      n*=C.mitigation(target.armor,target.weapon?.id,target.fort>this.tick,target.breach>this.tick,target.helmet);
+    }
     const took=Math.min(target.hp,n);
-    target.hp=Math.max(0,target.hp-n);target.slow=this.tick+ticks(1.2);target.veil=0;
+    target.hp=Math.max(0,target.hp-n);target.slow=Math.max(target.slow||0,this.tick+ticks(1.2));target.veil=0;
     if(!storm)this.emit('hit',{actor:target.id,source:source?.id,x:target.x,y:target.y,style,amount:compact(took)});
     if(target.hp<=0)this.eliminate(target,source,style,wid);
     return took;
@@ -295,11 +311,16 @@ class Arena {
       target.watch=source&&this.players.has(source.id)&&living(source)?source.id:null;
       if(target.weapon)this.addLoot(target.x,target.y,'drop',target.weapon);
       if(target.armor)this.addLoot(target.x+.40,target.y,'drop',target.armor);
+      if(target.helmet)this.addLoot(target.x-.40,target.y,'drop',target.helmet);
       if(source&&this.players.has(source.id)){source.kills++;if(source.bot)this.emote(source,'emoji',pick(['gg','skull'],this.random));}
       this.emit('elimination',{actor:target.id,source:source?.id,sourceName:style==='eclipse'?'Eclipse':source?.profile?.name||source?.name,targetName:target.profile.name,cause:style,family:C.weapons[wid]?.family,rank:target.rank});
     }else if(this.random()<.50){
       this.addLoot(target.x,target.y,'drop',{kind:'weapon',id:pick(DATA.pool,this.random),rank:target.giant?3:0});
     }
+  }
+
+  combatFeedback(target,kind,source,amount){
+    this.emit('combatFeedback',{actor:target.id,source:source?.id,x:target.x,y:target.y,kind,amount});
   }
 
   hit(attack,target){
@@ -311,12 +332,26 @@ class Arena {
     const power=attack.power*(attack.execute&&target.hp/target.max<.30?attack.execute:1);
     const dealt=this.damage(target,power,owner,attack.style,attack.wid);
     if(!dealt)return;
-    if(attack.leech&&owner&&!owner.dead)owner.hp=Math.min(owner.max,owner.hp+dealt*attack.leech);
+    const heal=S.healFromHit(attack,dealt);
+    if(heal&&owner&&!owner.dead){
+      const before=owner.hp;
+      owner.hp=Math.min(owner.max,owner.hp+heal);
+      if(owner.hp>before)this.combatFeedback(owner,'leech',owner,owner.hp-before);
+    }
     if(target.dead)return;
-    if(attack.freeze){target.root=Math.max(target.root,this.tick+ticks(attack.freeze));target.motion=null;target.hop=0;}
+    if(attack.breach){target.breach=this.tick+ticks(attack.breach);this.combatFeedback(target,'breach',owner);}
+    if(attack.slow){target.slow=Math.max(target.slow||0,this.tick+ticks(attack.slow));this.combatFeedback(target,'slow',owner);}
+    if(!(attack.freeze||attack.silence||attack.pull||attack.push)||target.controlUntil>this.tick)return;
+    target.controlUntil=this.tick+ticks(S.controlGrace);
+    if(attack.freeze){this.combatFeedback(target,'root',owner);target.root=Math.max(target.root,this.tick+ticks(attack.freeze));target.motion=null;target.hop=0;}
     if(attack.silence){
+      this.combatFeedback(target,'silence',owner);
       target.silence=this.tick+ticks(attack.silence);
       if(target.action?.skill&&!target.action.fired)target.action=null;
+    }
+    if(attack.push&&owner){
+      const d=distance(owner,target);
+      if(d>.01)S.slide(target,(target.x-owner.x)/d*attack.push,(target.y-owner.y)/d*attack.push,this.geometry);
     }
     if(attack.pull&&owner){
       const d=distance(owner,target),advance=Math.min(attack.pull,Math.max(0,d-1.1));
@@ -333,7 +368,10 @@ class Arena {
 
   spatial(e,p){
     const dx=p.x-e.x,dy=p.y-e.y,d=Math.hypot(dx,dy),extra=p.giant?.37:0;
-    if(e.type==='area'||e.type==='trap')return d<=e.radius+extra&&(!e.follow||d<.01||this.geometry.path(e.x,e.y,dx/d,dy/d,d,.075)>=d);
+    if(e.type==='area'||e.type==='trap'){
+      if(d>e.radius+extra)return false;
+      return !e.follow&&!this.players.get(e.owner)?.bot||d<.01||this.geometry.path(e.x,e.y,dx/d,dy/d,d,.075)>=d;
+    }
     if(d>e.range+extra)return false;
     if(d<.01)return true;
     const sx=Math.sin(e.angle),sy=Math.cos(e.angle),along=dx*sx+dy*sy;
@@ -356,6 +394,8 @@ class Arena {
     closest.sort((a,b)=>a.entry-b.entry);
     for(const {target,entry} of closest){
       e.seen.add(target.id);this.hit(e,target);
+      this.emit('impact',{actor:e.owner,wid:e.wid,actionId:e.actionId,sequence:e.sequence,index:e.index,
+        x:e.x+e.dx*entry,y:e.y+e.dy*entry,r:e.radius,shape:'shot',angle:e.angle,style:e.style,tint:e.tint});
       if(!e.pierce){
         this.emit('shotEnd',{actor:e.owner,actionId:e.actionId,sequence:e.sequence,index:e.index,
           x:e.x+e.dx*entry,y:e.y+e.dy*entry});
@@ -375,6 +415,7 @@ class Arena {
     }
     this.attacks=this.attacks.filter(e=>{
       if(e.type!=='shot'&&e.at>this.tick)return true;
+      if(e.style==='parry'&&(!e.cast.triggered||this.players.get(e.owner)?.dead))return false;
       const candidates=this.candidates(e.owner);
       if(e.type==='shot')return this.projectile(e,candidates);
       if(e.type==='trap'&&e.expires<=this.tick)return false;
@@ -385,7 +426,7 @@ class Arena {
         this.hit(e,p);hit=true;
       }
       if(e.type==='trap'&&!hit)return true;
-      this.emit('impact',{actor:e.owner,actionId:e.actionId,sequence:e.sequence,index:e.index,
+      this.emit('impact',{actor:e.owner,wid:e.wid,actionId:e.actionId,sequence:e.sequence,index:e.index,
         x:e.x,y:e.y,r:e.range||e.radius,shape:e.type,angle:e.angle,arc:e.arc,cross:e.cross,
         radius:e.radius,tint:e.tint,style:e.style});
       return false;
@@ -393,7 +434,7 @@ class Arena {
   }
 
   addLoot(x,y,type,item,extra={}){
-    const cache={id:this.nextLoot++,x,y,type,item:{...item},...extra};
+    const cache={id:this.nextLoot++,x,y,type,item:{...C.rollHelmet(C.rollWeapon(item,this.weaponDamageUsed,this.random),this.random)},...extra};
     this.loot.set(cache.id,cache);
     const key=lootCell(Math.floor(x/LOOT_CELL_SIZE),Math.floor(y/LOOT_CELL_SIZE));
     if(!this.lootCells.has(key))this.lootCells.set(key,new Set());
@@ -437,17 +478,25 @@ class Arena {
   collect(p,c,automatic,attempt=0){
     if(c.type==='chest'||c.used||!this.loot.has(c.id)||c.land>this.tick)return false;
     const item=c.item;
-    if(item.kind==='weapon'||item.kind==='armor'){
+    if(item.kind==='weapon'||item.kind==='armor'||item.kind==='helmet'){
       const old=p[item.kind];
       if(automatic&&old||p.action||p.motion)return;
-      if(p.bot&&old&&(item.kind==='weapon'?weaponValue(item)<=weaponValue(old):armorDef(item)<=armorDef(old)))return;
+      if(p.bot&&old&&(item.kind==='weapon'?weaponValue(item)<=weaponValue(old):item.kind==='helmet'?C.helmetDefense(item)<=C.helmetDefense(old):armorDef(item)<=armorDef(old)))return;
       if(old)this.addLoot(p.x+.48,p.y,'drop',old,{land:this.tick+ticks(.25)});
-      p[item.kind]={...item};p.combo=-1;
+      p[item.kind]={...item};if(item.kind!=='helmet')p.combo=-1;
     }else if(item.kind==='potion'){
       if(p.pots>=(p.bot?2:6))return;p.pots++;
     }
     c.used=this.tick||1;this.removeLoot(c);
     this.emit('collect',{actor:p.id,id:c.id,attempt,item});
+    return true;
+  }
+
+  dropHelmet(p){
+    if(this.stage!=='match'||p.dead||!p.helmet||p.action||p.motion)return false;
+    const offset=this.geometry.path(p.x,p.y,1,0,.72,.22);
+    this.addLoot(p.x+offset,p.y,'drop',p.helmet,{land:this.tick+ticks(.8)});
+    p.helmet=null;
     return true;
   }
 
@@ -457,6 +506,7 @@ class Arena {
     c.used=this.tick;this.lootVersion++;p.hold=null;
     const phase=this.random()*Math.PI*2;
     const content=[c.item,{kind:'fragment',rank:0,amount:6+4*c.item.rank},{kind:'potion',rank:0}];
+    if(this.random()<.30)content.push(C.helmetLoot(this.random));
     content.forEach((item,i)=>{
       const angle=phase+i*Math.PI*2/3,dx=Math.cos(angle),dy=Math.sin(angle);
       const d=GEOMETRY.path(c.x,c.y,dx,dy,1.25+i*.36,.14);
@@ -492,97 +542,82 @@ class Arena {
   }
 
   botStep(p){
-    const tier=p.tier;
-    const random=this.random;
-    if(this.tick>=p.think){
-      p.think=this.tick+6;
-      const previous=p.target;
-      let nearest=null,range=p.weapon?tier.sight:4.5;
-      const consider=other=>{
-        if(other===p||other.dead||other.ghost>this.tick||other===p.abandoned&&p.breakUntil>this.tick)return;
-        const d=distance(p,other);
-        const pursuit=other===previous?1.8:0;
-        if(d>range+pursuit||(other.veil>this.tick&&d>2.4))return;
-        if(d>.10&&this.geometry.path(p.x,p.y,(other.x-p.x)/d,(other.y-p.y)/d,d,.075)<d)return;
-        nearest=other;range=d;
-      };
-      if(previous){
-        const chased=p.chaseOrigin&&distance(p,p.chaseOrigin)>tier.leash;
-        if(chased||this.tick-p.chaseSince>ticks(12)){
-          p.abandoned=previous;p.breakUntil=this.tick+ticks(3);
-        }else consider(previous);
-      }
-      for(const other of this.players.values())if(other!==previous)consider(other);
-      for(const mob of this.mobs)if(mob!==previous&&mob.prey===p)consider(mob);
-      p.target=nearest;
-      if(nearest!==previous){
-        p.chaseSince=this.tick;p.chaseOrigin={x:p.x,y:p.y};
-        p.nextAttack=Math.max(p.nextAttack||0,this.tick+ticks(C.interval(tier.reaction,random)));
-      }
-      if(!nearest){
-        let score=35;p.goal=null;
-        for(const c of this.nearLoot(p,38)){
-          const d=distance(c,p);
-          if(distance(c,this.zone)>this.zone.r)continue;
-          const useful=c.type==='chest'||(c.item.kind==='weapon'&&weaponValue(c.item)>weaponValue(p.weapon))||
-            (c.item.kind==='armor'&&armorDef(c.item)>armorDef(p.armor))||c.item.kind==='potion'&&p.pots<2;
-          const cost=d-(c.type==='chest'&&!p.weapon?12:c.item.rank*1.7);
-          if(useful&&cost<score){score=cost;p.goal=c;}
-        }
+    const m=p.mind, random=this.random, now=this.tick/HZ;
+    const clear=(point,d=distance(p,point))=>d<.10||this.geometry.path(p.x,p.y,(point.x-p.x)/d,(point.y-p.y)/d,d,.075)>=d;
+    const scanned=now>=m.nextScan&&AI.observe(m,p,now,visit=>{
+      for(const other of this.players.values())visit(other);
+      for(const mob of this.mobs)if(mob.prey===p)visit(mob);
+    },(other,d)=>!other.dead&&!(other.ghost>this.tick)&&(!(other.veil>this.tick)||d<2.4)&&clear(other,d),
+    other=>other.hp/other.max,random);
+    if(scanned){
+      const threat=this.attacks.find(e=>e.owner!==p.id&&e.type==='area'&&distance(e,p)<e.radius+.66&&clear(e));
+      AI.notice(m,threat,now,random);
+    }
+    if(now>=m.nextLoot&&(!m.seen||!p.weapon||m.personality.loot>0)){
+      m.nextLoot=now+.78+random()*.65;
+      let best=Infinity;m.loot=null;
+      for(const c of this.nearLoot(p,23)){
+        const d=distance(c,p);
+        if(distance(c,this.zone)>this.zone.r)continue;
+        const i=c.item;
+        const better=i.kind==='weapon'&&weaponValue(i)>weaponValue(p.weapon)||
+          i.kind==='armor'&&armorDef(i)>armorDef(p.armor)||i.kind==='helmet'&&C.helmetDefense(i)>C.helmetDefense(p.helmet)||i.kind==='potion'&&p.pots<2;
+        const score=AI.lootScore(m,p,c,d,better);
+        if(score<best&&clear(c,d)){best=score;m.loot=c;}
       }
     }
-    const hazard=this.attacks.find(e=>e.owner!==p.id&&e.type==='area'&&distance(e,p)<e.radius+.66);
-    const other=p.target&&!p.target.dead?p.target:null,d=other?distance(p,other):Infinity;
-    const escape=hazard||p.hp/p.max<tier.retreat&&d<9&&other;
-    if(distance(p,this.zone)>this.zone.r-1.2)return this.steerBot(p,this.zone.x-p.x,this.zone.y-p.y);
-    if(p.hp<.56*p.max&&p.pots&&(d>2.7||escape))this.potion(p);
+    const target=now>=m.reactAt?m.seen:null, retreat=AI.retreat(m,p,now,random);
+    const h=m.hazard;
+    const hazard=h&&h.at<=now&&h.dodge&&this.attacks.includes(h.packet)&&distance(h,p)<h.radius+.66?h:null;
+    const escape=hazard||retreat;
+    if(now>=45&&AI.returnToZone(m,p,this.zone))
+      return this.steerBot(p,this.zone.x-p.x,this.zone.y-p.y);
+    if(!p.action&&!p.motion&&now>=m.safeAt&&p.hp<.58*p.max&&!target)this.potion(p);
     if(escape){
       let dx=p.x-escape.x,dy=p.y-escape.y;
-      if(Math.hypot(dx,dy)<.01){dx=-Math.sin(p.a);dy=-Math.cos(p.a);}
-      const angle=Math.atan2(dx,dy);
-      if(p.armor&&p.action?.slot!==3&&p.cd[3]<=this.tick){
-        for(const turn of [0,.65,-.65,1.15,-1.15]){
-          const x=Math.sin(angle+turn),y=Math.cos(angle+turn);
-          const range=DATA.armor[p.armor.id].skill.range;
-          if(this.cast(p,3,{dx:x,dy:y,tx:p.x+x*range,ty:p.y+y*range}))break;
-        }
+      if(Math.hypot(dx,dy)<.05){dx=-Math.sin(p.a);dy=-Math.cos(p.a);}
+      if(p.armor&&(!hazard||!h.attempted)&&AI.defense(m,!hazard,now,random)){
+        if(hazard)h.attempted=true;
+        const angle=Math.atan2(dx,dy)+(random()-.5)*m.tier.error*.7;
+        const range=DATA.armor[p.armor.id].skill.range;
+        const x=Math.sin(angle),y=Math.cos(angle);
+        this.cast(p,3,{dx:x,dy:y,tx:p.x+x*range,ty:p.y+y*range});
       }
-      if(!p.escape)p.escape={at:this.tick,x:p.x,y:p.y};
-      return this.steerBot(p,dx*2,dy*2);
+      if(!p.escape)p.escape={x:p.x,y:p.y};
+      return this.steerBot(p,dx,dy);
     }
-    if(p.escape&&this.tick-p.escape.at>=ticks(.35)&&distance(p,p.escape)>3){
-      this.emote(p,'emoji','laugh');p.escape=null;
+    if(p.escape){
+      if(distance(p,p.escape)>3&&p.hp<p.max*.55&&random()<.4)this.emote(p,'emoji','laugh');
+      p.escape=null;
     }
-    if(other){
-      const w=DATA.weapons[p.weapon?.id??DATA.bare],dx=(other.x-p.x)/(d||1),dy=(other.y-p.y)/(d||1);
-      if(this.tick>=(p.turnAt||0)){p.turnAt=this.tick+ticks(.8+this.random()*1.4);p.side*=-1;}
-      const reach=w.shot?w.range*.68:Math.min(w.range*.82,1.6);
-      const forward=clamp((d-reach)/(w.shot?2.4:1.3),-.86,1);
-      const strafe=p.side*(.65-.30*Math.max(0,forward));
-      if(!p.action&&!p.motion&&this.tick>=(p.nextAttack||0)){
-        const error=tier.error*(.75+.20*d);
-        const lateral=(random()-.5)*2*error;
-        const depth=(random()-.5)*error;
-        const tx=other.x-dy*lateral+dx*depth,ty=other.y+dx*lateral+dy*depth;
-        const aim={dx:tx-p.x,dy:ty-p.y,tx,ty};
-        const skills=w.skills.flatMap((s,i)=>p.cd[i]<=this.tick&&s.cost<=p.mp&&
-          (s.mode==='self'?s.power>0&&d<s.radius||s.shape==='veil'&&p.hp<.55*p.max:s.shape==='backtrap'?d<3:d<s.range*.94)?[i]:[]);
-        const slot=skills.length&&(random()<tier.skill||d>w.range)?pick(skills,this.random):-1;
-        const clear=d<.10||GEOMETRY.path(p.x,p.y,dx,dy,d,.075)>=d;
-        if(clear&&(slot>=0||d<w.range+.15)&&this.cast(p,slot,aim)){
-          p.nextAttack=p.action.end+ticks(C.interval(tier.pause,random));
-        }
+    const goal=m.loot&&!m.loot.used?m.loot:null;
+    if(AI.contests(m,p,goal,now)){
+      this.interact(p,goal);
+      return this.steerBot(p,0,0);
+    }
+    if(target){
+      const w=DATA.weapons[p.weapon?.id??DATA.bare],d=distance(p,target);
+      if(!p.action&&!p.motion&&now>=m.nextAttack){
+        const slot=p.silence>this.tick?-1:AI.chooseSkill(m,p,w.skills,d,p.mp,p.cd,this.tick,random);
+        const skill=w.skills[slot];
+        if((skill||d<w.range+.12)&&clear(target,d)){
+          const [tx,ty]=AI.aim(m,p,target,skill?.range||w.range,skill||w.shot?1:.85,random);
+          if((skill?.mode!=='ground'||clear({x:tx,y:ty}))&&this.cast(p,slot,{dx:tx-p.x,dy:ty-p.y,tx,ty}))
+            AI.recover(m,p.action.end/HZ,slot<0,p.comboAt/HZ,random);
+          else m.nextAttack=now+.22;
+        }else m.nextAttack=now+.19+random()*.26;
       }
-      return this.steerBot(p,dx*forward-dy*strafe,dy*forward+dx*strafe);
+      return this.steerBot(p,...AI.movement(m,w,target.x-p.x,target.y-p.y,now,random));
     }
-    const goal=p.goal&&!p.goal.used?p.goal:null;
+    if(m.memory&&!m.seen)return this.steerBot(p,m.memory.x-p.x,m.memory.y-p.y);
     if(goal){
       if(distance(p,goal)<1.75){this.interact(p,goal);return this.steerBot(p,0,0);}
       return this.steerBot(p,goal.x-p.x,goal.y-p.y);
     }
     if(!p.roam||this.tick>=p.roam.until||distance(p,p.roam)<1){
-      const a=this.random()*Math.PI*2,d=12+this.random()*19;
-      p.roam={x:clamp(p.x+Math.sin(a)*d,-104,104),y:clamp(p.y+Math.cos(a)*d,-104,104),until:this.tick+ticks(6)};
+      const a=random()*Math.PI*2,d=12+random()*20;
+      const anchor=now>=45&&distance(p,this.zone)>this.zone.r*.75?this.zone:p;
+      p.roam={x:clamp(anchor.x+Math.sin(a)*d,-104,104),y:clamp(anchor.y+Math.cos(a)*d,-104,104),until:this.tick+ticks(5+random()*4)};
     }
     return this.steerBot(p,p.roam.x-p.x,p.roam.y-p.y);
   }
@@ -704,18 +739,18 @@ class Arena {
       type:'state',tick:this.tick,stage:this.stage,zone:this.zone,winner:this.winner,events:this.events,
       players:players.map(p=>({
         id:p.id,x:compact(p.x),y:compact(p.y),a:compact(p.a),hp:compact(p.hp),mp:compact(p.mp),pots:p.pots,
-        dead:p.dead,rank:p.rank,kills:p.kills,ack:p.ack,w:p.weapon,r:p.armor,slow:p.slow,root:p.root,silence:p.silence,
-        parry:p.parry,fort:p.fort,veil:p.veil,evade:p.evade,roll:p.roll||0,hop:p.hop||0,cd:p.cd,hold:p.hold,
+        dead:p.dead,rank:p.rank,kills:p.kills,ack:p.ack,w:p.weapon,r:p.armor,h:p.helmet,slow:p.slow,root:p.root,silence:p.silence,
+        parry:p.parry,fort:p.fort,breach:p.breach||0,veil:p.veil,evade:p.evade,roll:p.roll||0,hop:p.hop||0,cd:p.cd,hold:p.hold,
         motion:p.motion,teleport:p.teleport||0,emote:p.emote,emoji:p.emoji,watch:p.watch,viewers:viewers.get(p.id)||0,
         ac:p.action?{
           id:p.action.id,stream:p.action.stream,slot:p.action.slot,wid:p.action.wid,armorId:p.action.armorId,sequence:p.action.sequence,index:p.action.index,
           start:p.action.start,fire:p.action.fire,end:p.action.end,angle:p.action.angle,
-          tx:p.action.tx,ty:p.action.ty,speed:p.action.speed
+          tx:p.action.tx,ty:p.action.ty,speed:p.action.speed,moveAfter:p.action.moveAfter,countered:p.action.counter?.triggered
         }:null
       })),
       mobs:this.mobs.map(m=>[m.id,compact(m.x),compact(m.y),compact(m.a),compact(m.hp),m.dead?1:0,m.slow,m.bite?.at||0]),
       shots:this.attacks.map(a=>({id:a.id,type:a.type,x:compact(a.x),y:compact(a.y),dx:a.dx,dy:a.dy,tint:a.tint,style:a.style,
-        radius:a.radius,start:a.start,at:a.at,owner:a.owner,sequence:a.sequence,index:a.index,
+        radius:a.radius,start:a.start,at:a.at,owner:a.owner,sequence:a.sequence,index:a.index,wid:a.wid,
         actionId:a.actionId,speed:a.speed,distance:a.distance})),
       lootVersion:this.lootVersion,
       ...(includeLoot?{loot:[...this.loot.values()]}:{})

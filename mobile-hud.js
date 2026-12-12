@@ -118,6 +118,7 @@
   let cameraPointer=null,previousTap=0;
   function stopCamera(event){
     if(cameraPointer?.id!==event.pointerId)return;
+    globalThis.EmberFocus?.touch(event);
     if(event.type==='pointerup'&&!cameraPointer.moved){
       const now=performance.now();
       if(now-previousTap<290){camReset();previousTap=0;}else previousTap=now;
@@ -127,6 +128,7 @@
   window.addEventListener('pointerdown',event=>{
     if(event.target!==cv||event.pointerType!=='touch'||!touchAllowed()||cameraPointer)return;
     cameraPointer={id:event.pointerId,x:event.clientX,y:event.clientY,originX:event.clientX,originY:event.clientY,moved:false};
+    globalThis.EmberFocus?.touch(event);
     try{cv.setPointerCapture(event.pointerId);}catch{}
     camPointer=null;
     event.preventDefault();event.stopImmediatePropagation();
@@ -134,6 +136,7 @@
   window.addEventListener('pointermove',event=>{
     const pointer=cameraPointer;
     if(pointer?.id!==event.pointerId)return;
+    globalThis.EmberFocus?.touch(event);
     if(!touchAllowed()){cameraPointer=null;return;}
     if(pointer.moved||Math.hypot(event.clientX-pointer.originX,event.clientY-pointer.originY)>6){
       pointer.moved=true;
@@ -168,7 +171,7 @@
     '<div class="touchEditorRanges"><label>Tamanho <input type="range" id="touchEditSize" min="75" max="145" value="100"></label>'+
     '<label>Opacidade <input type="range" id="touchEditOpacity" min="38" max="100" value="100"></label></div>'+
     '<div class="touchEditorButtons"><button type="button" id="touchEditRestore">Restaurar padrão</button>'+
-    '<button type="button" id="touchEditCancel">Cancelar</button><button type="button" id="touchEditSave">Salvar</button></div></div>'+
+    '<button type="button" id="touchEditSave">Concluir</button></div></div>'+
     '<div class="touchEditorStage"><div class="touchLayout"></div></div>';
   document.body.append(editor);
   const stage=editor.querySelector('.touchEditorStage'),layoutNode=stage.firstElementChild;
@@ -203,9 +206,11 @@
     if(!valid(node,stage.getBoundingClientRect())){
       setControl(node,old);status.textContent='Deixe espaço entre os controles.';return false;
     }
-    if(remember)edit[name]=next;
+    if(remember){edit[name]=next;commit();}
     return true;
   }
+
+  function commit(){saved=cleanLayout(edit);save();setLayout(controls,saved);}
 
   function showEditor(){
     if(editor.open||rotationInputBlocked())return;
@@ -248,11 +253,10 @@
   for(const name of ['pointerup','pointercancel','lostpointercapture'])stage.addEventListener(name,event=>{if(drag?.id===event.pointerId)drag=null;});
   sizeInput.addEventListener('input',()=>{if(!editControl(selected,{scale:Number(sizeInput.value)/100}))sizeInput.value=Math.round((edit[selected]?.scale??1)*100);});
   opacityInput.addEventListener('input',()=>{
-    edit[selected]={...edit[selected],opacity:Number(opacityInput.value)/100};setControl(editorNodes.get(selected),edit[selected]);
+    edit[selected]={...edit[selected],opacity:Number(opacityInput.value)/100};setControl(editorNodes.get(selected),edit[selected]);commit();
   });
-  $('touchEditRestore').addEventListener('click',()=>{edit={};displayEditor();});
-  $('touchEditCancel').addEventListener('click',()=>editor.close());
-  $('touchEditSave').addEventListener('click',()=>{saved=cleanLayout(edit);save();setLayout(controls,saved);editor.close();});
+  $('touchEditRestore').addEventListener('click',()=>{edit={};displayEditor();commit();});
+  $('touchEditSave').addEventListener('click',()=>{commit();editor.close();});
   editor.addEventListener('close',()=>{drag=null;releaseInput();touchRefresh(true);});
 
   // A saved layout can outgrow the safe area when the landscape aspect ratio changes.

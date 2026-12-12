@@ -6,6 +6,7 @@ const path=require('node:path');
 const {randomInt,randomUUID}=require('node:crypto');
 const {performance}=require('node:perf_hooks');
 const {WebSocketServer,WebSocket}=require('ws');
+const {version}=require('./package.json');
 const S=require('./online-shared');
 const {Arena,DATA}=require('./online-arena');
 const {createStream,prepareFrame,planSnapshot,record}=require('./online-replication');
@@ -13,6 +14,32 @@ const {createStream,prepareFrame,planSnapshot,record}=require('./online-replicat
 const files=new Map([
   ['/', ['index.html','text/html; charset=utf-8']],
   ['/index.html',['index.html','text/html; charset=utf-8']],
+  ['/bot-ai.js',['bot-ai.js','text/javascript; charset=utf-8']],
+  ['/ai-lab.html',['ai-lab.html','text/html; charset=utf-8']],
+  ['/sword-lab.html',['sword-lab.html','text/html; charset=utf-8']],
+  ['/sword-stage.js',['sword-stage.js','text/javascript; charset=utf-8']],
+  ['/character-lab.html',['character-lab.html','text/html; charset=utf-8']],
+  ['/character-stage.js',['character-stage.js','text/javascript; charset=utf-8']],
+  ['/character-models.js',['character-models.js','text/javascript; charset=utf-8']],
+  ['/weapon-master-lab.html',['weapon-master-lab.html','text/html; charset=utf-8']],
+  ['/weapon-master-stage.js',['weapon-master-stage.js','text/javascript; charset=utf-8']],
+  ['/weapon-master-poses.js',['weapon-master-poses.js','text/javascript; charset=utf-8']],
+  ['/weapon-master-art.js',['weapon-master-art.js','text/javascript; charset=utf-8']],
+  ['/weapon-master-live.js',['weapon-master-live.js','text/javascript; charset=utf-8']],
+  ['/axe-lab.html',['axe-lab.html','text/html; charset=utf-8']],
+  ['/axe-stage.js',['axe-stage.js','text/javascript; charset=utf-8']],
+  ['/ai-lab-stage.js',['ai-lab-stage.js','text/javascript; charset=utf-8']],
+  ['/cosmetic-lab.html',['cosmetic-lab.html','text/html; charset=utf-8']],
+  ['/cosmetic-meshes.js',['cosmetic-meshes.js','text/javascript; charset=utf-8']],
+  ['/cosmetic-stage.js',['cosmetic-stage.js','text/javascript; charset=utf-8']],
+  ['/greatsword-lab.html',['greatsword-lab.html','text/html; charset=utf-8']],
+  ['/greatsword-art.js',['greatsword-art.js','text/javascript; charset=utf-8']],
+  ['/greatsword-stage.js',['greatsword-stage.js','text/javascript; charset=utf-8']],
+  ['/ember-messages.js',['ember-messages.js','text/javascript; charset=utf-8']],
+  ['/ember-i18n.js',['ember-i18n.js','text/javascript; charset=utf-8']],
+  ['/ember-tutorial.js',['ember-tutorial.js','text/javascript; charset=utf-8']],
+  ['/ember-launch.js',['ember-launch.js','text/javascript; charset=utf-8']],
+  ['/ember-launch.css',['ember-launch.css','text/css; charset=utf-8']],
   ['/combat-balance.js',['combat-balance.js','text/javascript; charset=utf-8']],
   ['/identity-catalog.js',['identity-catalog.js','text/javascript; charset=utf-8']],
   ['/identity.css',['identity.css','text/css; charset=utf-8']],
@@ -23,6 +50,7 @@ const files=new Map([
   ['/online-shared.js',['online-shared.js','text/javascript; charset=utf-8']],
   ['/online-client.js',['online-client.js','text/javascript; charset=utf-8']],
   ['/presentation.js',['presentation.js','text/javascript; charset=utf-8']],
+  ['/combat-focus.js',['combat-focus.js','text/javascript; charset=utf-8']],
   ['/mobile-hud.js',['mobile-hud.js','text/javascript; charset=utf-8']],
   ['/mobile-hud.css',['mobile-hud.css','text/css; charset=utf-8']]
 ]);
@@ -42,7 +70,7 @@ function httpRequest(req,res){
   if(req.method!=='GET'&&req.method!=='HEAD'){res.writeHead(405,{Allow:'GET, HEAD'});res.end();return;}
   if(pathname==='/healthz'){
     res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
-    res.end(req.method==='HEAD'?undefined:JSON.stringify({ok:true,game:'EMBERLAND: ECLIPSE',protocol:S.VERSION,tickRate:S.HZ}));
+    res.end(req.method==='HEAD'?undefined:JSON.stringify({ok:true,game:'EMBERLAND: ECLIPSE',version,release:'COMBAT EVOLUTION',protocol:S.VERSION,tickRate:S.HZ}));
     return;
   }
   const file=files.get(pathname);
@@ -169,7 +197,8 @@ function createGameServer({autoTick=true,snapshotHz=S.SNAPSHOT_HZ}={}){
           room.fillBots=msg.fillBots!==false;
           begin(room);
         }
-      }else if(msg.type==='input')room.arena.input(p,msg);
+      }else if(msg.type==='dropHelmet')room.arena.dropHelmet(p);
+      else if(msg.type==='input')room.arena.input(p,msg);
       else room.arena.command(p,msg);
     });
     ws.on('close',()=>{

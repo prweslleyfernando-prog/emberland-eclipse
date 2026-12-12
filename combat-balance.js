@@ -47,44 +47,44 @@
     ],
     "skills": [
       {
-        "name": "Talho Colossal",
+        "name": "Corte Colossal",
         "mode": "direction",
         "style": "heavy",
-        "range": 3.1,
+        "range": 3.45,
         "radius": 1.02,
-        "power": 37,
+        "power": 35,
         "cost": 25,
         "cd": 6.5,
         "wind": 0.49,
-        "desc": "Corte de duas mãos em um cone à frente.",
+        "desc": "Executa um corte amplo com alcance estendido à frente.",
         "shape": "cone",
         "tint": "#ffce9f"
       },
       {
-        "name": "Salto Esmagador",
+        "name": "Passo de Aço",
         "mode": "ground",
-        "style": "leap",
-        "range": 6.6,
-        "radius": 2,
-        "power": 33,
+        "style": "steelStep",
+        "range": 2.7,
+        "radius": 2.45,
+        "power": 27,
         "cost": 28,
-        "cd": 8.4,
-        "wind": 0.65,
-        "desc": "Salta até o círculo escolhido e esmaga o chão ao cair.",
-        "shape": "leap",
+        "cd": 7.5,
+        "wind": 0.37,
+        "desc": "Avança até o ponto escolhido e varre a área ao redor.",
+        "shape": "stepSweep",
         "tint": "#ff9d6c"
       },
       {
-        "name": "Redemoinho Brutal",
+        "name": "Redemoinho de Aço",
         "mode": "self",
         "style": "spin",
         "range": 0,
-        "radius": 2.35,
-        "power": 13,
+        "radius": 2.7,
+        "power": 11,
         "cost": 32,
         "cd": 10,
         "wind": 0.46,
-        "desc": "Três cortes em volta do personagem.",
+        "desc": "Traça três cortes circulares de longo alcance.",
         "shape": "spin",
         "tint": "#ffc581"
       }
@@ -132,8 +132,8 @@
         "cost": 21,
         "cd": 8,
         "wind": 0.26,
-        "desc": "Teleporta para o ponto escolhido se a posição estiver livre.",
-        "shape": "blink",
+        "desc": "Avança velozmente até o ponto escolhido, parando diante de obstáculos.",
+        "shape": "shadowStep",
         "tint": "#c4a4ff"
       },
       {
@@ -156,14 +156,14 @@
         "style": "crosscut",
         "range": 2.85,
         "radius": 0.64,
-        "power": 32,
+        "power": 16,
         "cost": 28,
         "cd": 8.5,
         "wind": 0.4,
-        "desc": "Cruza as lâminas à frente. Causa mais dano contra alvos abaixo de 30% de vida.",
+        "desc": "Dois cortes cruzados. Causam 25% a mais contra alvos abaixo de 30% de vida.",
         "shape": "cross",
         "tint": "#ff8fcb",
-        "execute": 1.35
+        "execute": 1.25
       }
     ],
     "recovery": -0.045,
@@ -295,14 +295,15 @@
         "style": "arcaneNova",
         "range": 0,
         "radius": 2.65,
-        "power": 32,
+        "power": 27,
         "cost": 29,
         "cd": 10,
         "wind": 0.49,
-        "desc": "Libera uma explosão circular ao redor de você.",
+        "desc": "Explode ao redor de você e empurra os inimigos atingidos.",
         "shape": "area",
         "tint": "#ba9bff",
-        "delay": 0.17
+        "delay": 0.17,
+        "push": 1.35
       }
     ],
     "family": "arcane"
@@ -412,10 +413,11 @@
         "cost": 23,
         "cd": 7,
         "wind": 0.35,
-        "desc": "Golpe frontal que silencia por 0,85 s.",
+        "desc": "Reduz dano frontal durante a preparação e interrompe conjurações vulneráveis no impacto.",
         "shape": "cone",
         "tint": "#b7e4ff",
-        "silence": 0.85
+        "silence": 0.4,
+        "guard": 0.5
       },
       {
         "name": "Impacto Sísmico",
@@ -423,14 +425,15 @@
         "style": "quake",
         "range": 5.2,
         "radius": 2.15,
-        "power": 34,
+        "power": 28,
         "cost": 30,
         "cd": 10,
         "wind": 0.66,
-        "desc": "Abre uma fissura no círculo marcado e deixa quem for atingido mais lento.",
+        "desc": "Abre uma fissura no círculo marcado e desequilibra os alvos por 0,32 s.",
         "shape": "area",
         "tint": "#ff9a59",
-        "delay": 0.31
+        "delay": 0.31,
+        "freeze": 0.32
       }
     ],
     "guard": 0.08,
@@ -546,12 +549,13 @@
         "cost": 22,
         "cd": 6.2,
         "wind": 0.41,
-        "desc": "Dispara um corte em linha reta e recupera 25% do dano causado.",
+        "desc": "Dispara um corte reto e recupera 20% do dano causado, até 10 de vida por uso.",
         "shape": "shot",
         "tint": "#d9a2ff",
         "speed": 19,
         "pierce": true,
-        "leech": 0.25
+        "leech": 0.2,
+        "leechCap": 10
       },
       {
         "name": "Explosão do Eclipse",
@@ -559,14 +563,15 @@
         "style": "eclipseBurst",
         "range": 8.5,
         "radius": 2.1,
-        "power": 33,
+        "power": 31,
         "cost": 31,
         "cd": 9,
         "wind": 0.63,
-        "desc": "Detona a energia sombria no círculo marcado após um aviso no chão.",
+        "desc": "Detona a área marcada após um aviso e desacelera os alvos atingidos por 2,4 s.",
         "shape": "area",
         "tint": "#bd87ff",
-        "delay": 0.43
+        "delay": 0.43,
+        "slow": 2.4
       },
       {
         "name": "Avanço Giratório",
@@ -663,7 +668,7 @@
         "cost": 28,
         "cd": 10,
         "wind": 0.28,
-        "desc": "Bloqueia golpes por 0,6 s e devolve três cortes na direção escolhida.",
+        "desc": "Apara ataques frontais por 0,6 s. Se bloquear um ataque, devolve três cortes na direção escolhida.",
         "shape": "parry",
         "tint": "#fff1bc"
       }
@@ -710,18 +715,19 @@
     ],
     "skills": [
       {
-        "name": "Talho Colossal",
+        "name": "Ruptura de Defesa",
         "mode": "direction",
         "style": "heavy",
         "range": 3.1,
         "radius": 1.02,
-        "power": 37,
+        "power": 32,
         "cost": 25,
         "cd": 6.5,
         "wind": 0.49,
-        "desc": "Corte de duas mãos em um cone à frente.",
+        "desc": "Golpe frontal que enfraquece a proteção do alvo por 2,8 s.",
         "shape": "cone",
-        "tint": "#ffce9f"
+        "tint": "#ffce9f",
+        "breach": 2.8
       },
       {
         "name": "Salto Esmagador",
@@ -747,9 +753,10 @@
         "cost": 32,
         "cd": 10,
         "wind": 0.46,
-        "desc": "Três cortes em volta do personagem.",
+        "desc": "Avança devagar enquanto desfere três cortes circulares.",
         "shape": "spin",
-        "tint": "#ffc581"
+        "tint": "#ffc581",
+        "moveAfter": 0.4
       }
     ],
     "recovery": 0.1,
@@ -823,11 +830,45 @@
   const botTier=index=>botTiers[tierOrder[index%tierOrder.length]];
   const interval=(range,rng)=>range[0]+(range[1]-range[0])*rng();
   const power=(id,rank,base)=>base*(1+(rank||0)*rules.rarityStep)*(weapons[id]?.scale??1);
+  const weaponDamageUnits=(item,id=item?.id)=>item?.damageUnits??Math.round(power(id,item?.rank,weapons[id]?.damage??0)*1000);
+  function rollWeapon(item,used,random=Math.random){
+    if(item?.kind!=='weapon'||item.damageUnits!=null)return item;
+    const base=weaponDamageUnits(item);
+    // Adjacent ranks are 6.5% apart. A 2.5% roll on either side keeps their bands separate.
+    const width=Math.floor(base*.025);
+    const size=2*width+1;
+    const first=Math.min(size-1,Math.floor(random()*size));
+    for(let i=0;i<size;i++){
+      const damageUnits=base-width+(first+i)%size;
+      if(used.has(damageUnits))continue;
+      used.add(damageUnits);
+      return {...item,damageUnits};
+    }
+    throw Error('Weapon damage range exhausted');
+  }
+  const helmets=[
+    {name:'Capacete de Couro',min:300,max:500,color:'#ac7049',trim:'#e0af79'},
+    {name:'Capacete de Ferro',min:600,max:900,color:'#78838f',trim:'#b1bfce'},
+    {name:'Capacete de Aço',min:1000,max:1400,color:'#8caec7',trim:'#e4c489'}
+  ];
+  function rollHelmet(item,random=Math.random){
+    if(item?.kind!=='helmet'||item.protection!=null)return item;
+    const spec=helmets[item.id];
+    return {...item,protection:spec.min+Math.floor(random()*(spec.max-spec.min+1))};
+  }
+  function helmetLoot(random=Math.random){
+    const value=random(),id=value<.55?0:value<.87?1:2;
+    return rollHelmet({kind:'helmet',id,rank:id},random);
+  }
+  const helmetDefense=item=>item?.protection/10000||0;
   const defense=item=>item&&armor[item.id]?armor[item.id].def+item.rank*rules.armorStep:0;
-  const mitigation=(item,weaponId,fortified)=>(1-defense(item))*(1-(weapons[weaponId]?.guard??0))*(fortified?rules.fortFactor:1);
+  const mitigation=(item,weaponId,fortified,breached=false,helmet=null)=>{
+    const remaining=(1-defense(item))*(1-helmetDefense(helmet))*(1-(weapons[weaponId]?.guard??0))*(fortified?rules.fortFactor:1);
+    return breached?remaining+(1-remaining)*.40:remaining;
+  };
   function nickname(value){
     if(typeof value!=='string')return '';
     return Array.from(value.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M} ._'-]/gu,'').replace(/ +/g,' ').trim()).slice(0,22).join('').trimEnd();
   }
-  return Object.freeze({weapons,armor,rules,botTier,interval,power,defense,mitigation,nickname});
+  return Object.freeze({weapons,armor,rules,botTier,interval,power,weaponDamageUnits,rollWeapon,helmets,helmetLoot,rollHelmet,helmetDefense,defense,mitigation,nickname});
 });

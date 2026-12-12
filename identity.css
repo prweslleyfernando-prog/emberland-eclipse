@@ -193,22 +193,18 @@ body.lobby-menu #deviceSettingsBtn, body.lobby-menu #menuTopbar .hudTool { posit
 .feedGone { animation: feedOut .26s ease-in both; }
 @keyframes feedIn { from { opacity: 0; transform: translateX(7px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes feedOut { to { opacity: 0; } }
-#lootBadge {
+.lootBadge {
   position: absolute; z-index: 2; top: 0; left: 0; transform: translate(-50%,-100%);
-  display: flex; align-items: center; gap: 6px; max-width: 205px; padding: 4px 5px;
+  display: flex; align-items: center; gap: 5px; max-width: min(230px,65vw); padding: 3px 6px;
   border: 1px solid #b6afbc49; border-left: 2px solid var(--loot-color); border-radius: 4px;
-  background: #141820ed; font: 650 11px/1.1 var(--text); pointer-events: none;
+  background: #141820ed; font: 650 11px/1.15 var(--text); pointer-events: none;
 }
-#lootBadge > span:nth-child(2) { min-width: 0; }
-#lootBadge b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#lootBadge small { display: block; color: var(--loot-color); font-size: 9px; margin-top: 3px; }
-#lootBadgeIcon svg { display: block; width: 20px; height: 20px; }
-#lootBadgeTrend { color: #d4ced9; margin-left: 2px; }
-#lootBadgeTrend[data-trend="up"] { color: #92e7aa; }
-#lootBadgeTrend[data-trend="down"] { color: #ffabad; }
-#lootDetails { padding: 2px 3px; min-width: 21px; color: var(--ivory); background: var(--steel); border: 1px solid var(--edge); border-radius: 3px; pointer-events: auto; }
-#lootDetails kbd { font: 620 10px var(--text); }
-#lootCard { max-width: 340px; max-height: 34vh; overflow: auto; background: #171c23ed; pointer-events: auto; }
+.lootBadge > span:nth-child(2) { min-width: 0; }
+.lootBadge b { display: block; overflow-wrap: anywhere; }
+.lootBadgeIcon svg { display: block; width: 17px; height: 17px; }
+.lootBadgeTrend { color: #b9bac4; margin-left: 2px; font-variant-numeric: tabular-nums; }
+.lootBadgeTrend[data-trend="up"] { color: #92e7aa; }
+.lootBadgeTrend[data-trend="down"] { color: #ffabad; }
 #freeWait.privateWaiting { left: auto; right: max(10px,env(safe-area-inset-right)); top: max(9px,env(safe-area-inset-top)); transform: none; width: min(235px,31vw); text-align: left; padding: 8px; border: 1px solid var(--edge); border-radius: 5px; background: #171c23e8; box-shadow: none; }
 #freeWait.privateWaiting .lobbyTag, #freeWait.privateWaiting .muted { display: none; }
 #freeWait.privateWaiting #waitCount { margin: 0 0 5px; font: 720 14px/1.1 var(--display); color: var(--ivory); }
@@ -280,3 +276,31 @@ body.touchMode .desktopHints { display: none; }
 
 #resultElimination { max-width: 290px; margin: 9px auto; }
 #resultElimination:empty { display: none; }
+
+.lootBadgeTrend { font:750 10px/1.15 Inter,system-ui,sans-serif; white-space:nowrap; }
+.cosFilters { flex-wrap:wrap; }
+.cosFilters button { padding-inline:5px;min-width:max-content; }
+.cosPreview small { overflow-wrap:anywhere; }
+@media (max-width:900px) {
+ .cosFilters { gap:3px; }
+ .cosFilters button { padding-inline:4px;font-size:clamp(8px,1.35vw,11px); }
+ .lootBadge { gap:4px;padding:3px; }
+}
+
+#cosPanel .cosList { overflow-anchor:none; }
+
+#deviceSettings{background:#0b0f1a73}
+#deviceSettings[hidden]{display:none}
+#deviceSettings article{position:relative;box-sizing:border-box;width:min(410px,calc(100vw - 18px));max-height:94dvh;background:#293345;color:#f3eee4;border-color:#a28764;padding:18px 21px;box-shadow:0 10px 34px #0006;touch-action:pan-y}
+#deviceSettings article p{color:#e0dae3}
+#deviceSettings h2{padding-right:44px;color:#fff3d7}
+#deviceSettings #deviceCloseX{position:absolute;top:8px;right:8px;width:40px;height:40px;padding:0;color:#fff3d7;background:#454056;border-color:#ac926e;font:700 26px/1 system-ui}
+
+.lootBadge[hidden]{display:none}
+#deviceSettings article button{color:#f7ebd7}
+#deviceSettings article button:disabled{color:#c8c3cb}
+#deviceSettings article .focusSetting{display:flex;align-items:center;gap:8px}
+#deviceSettings article .focusSetting input{width:auto;margin:0}
+#deviceSettings .settingsHeading{position:sticky;top:-18px;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#293345;margin:-18px -21px 8px;padding:9px 12px 7px 21px;border-bottom:1px solid #8a775b}
+#deviceSettings .settingsHeading h2{margin:0;padding:0}
+#deviceSettings .settingsHeading #deviceCloseX{position:static;flex:none}

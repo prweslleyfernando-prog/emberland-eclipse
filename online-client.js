@@ -4,6 +4,10 @@
   if(!S)return;
 
   const urlField=$('onlineUrl'),nameField=$('onlineName'),status=$('onlineStatus'),waitLabel=wait.querySelector('.muted');
+  const chooseOffline=document.createElement('button');
+  chooseOffline.id='waitingSolo';chooseOffline.type='button';chooseOffline.textContent='Jogar Solo agora';chooseOffline.hidden=true;
+  wait.append(chooseOffline);
+  chooseOffline.addEventListener('click',startSolo);
   const localDefault=location.protocol==='file:'?'ws://localhost:3000':
     (location.protocol==='https:'?'wss://':'ws://')+location.host;
   const settingsKey='emberland-multiplayer-v1';
@@ -153,6 +157,7 @@
   }
 
   globalThis.EmberOnline=Object.freeze({
+    dropHelmet(){if(simulated())transmit({type:'dropHelmet'});},
     get active(){return playing();},get waiting(){return waiting();},get practice(){return practice();},
     get tick(){return online.latest?.tick??0;},get id(){return online.id;},
     get diagnostics(){return {fps:metrics.fps,frameMs:metrics.frameMs,ping:metrics.ping,jitter:metrics.jitter,
@@ -200,7 +205,7 @@
   }
 
   function startSolo(){
-    disconnect();notice();focusGameplay();requestTouchLandscape();audioUnlock();base.start();
+    disconnect();notice();chooseOffline.hidden=true;focusGameplay();requestTouchLandscape();audioUnlock();base.start();
     status.textContent='Solo offline';
   }
 
@@ -221,7 +226,7 @@
       showToast('Conexão encerrada · nova partida Solo');
     }else if(wasWaiting){
       if(wasPracticing){bots=[];enemiesLive=[];clearInput();freeNeutral();resetRivalEffects();}
-      $('waitTime').textContent='Preparando partida Solo';
+      startSolo();showToast('Servidor indisponível · Solo iniciado');
     }else if(wasSpectating){
       base.lobby();
     }
@@ -235,11 +240,12 @@
     online.playerRows=new Map();online.mobRows=new Map();online.shotRows=new Map();online.dead=new Set();
   }
 
-  function text(node,value){if(node.textContent!==value)node.textContent=value;}
+  function text(node,value){if(node.textContent!==EmberI18n.t(value))node.textContent=value;}
 
   function showWaiting(){
     if(!waiting()||phaseBR!=='warmup')return;
     const state=online.waitState;
+    chooseOffline.hidden=online.mode!=='connecting';
     if(state?.mode==='custom'){
       wait.classList.add('privateWaiting');
       privatePanel.hidden=false;privateOwner.hidden=state.owner!==online.id;
@@ -258,7 +264,7 @@
     }else{
       const custom=online.request?.mode==='custom';
       text($('waitCount'),custom?'Conectando à sala personalizada':'Procurando jogadores online...');
-      text($('waitTime'),custom?'Aguardando o servidor':'Buscando uma sala');
+      text($('waitTime'),'Aguardando resposta do servidor multiplayer…');
       text(waitLabel,custom?'Santuário dos sobreviventes':'Entraremos no Solo se o servidor estiver indisponível.');
     }
   }
@@ -271,11 +277,11 @@
     let socket;
     try{socket=new WebSocket(serverURL(urlField.value));}catch{fallback();return;}
     online.socket=socket;
-    online.connectionTimer=setTimeout(()=>{if(online.socket===socket&&online.mode==='connecting')fallback();},2300);
+    online.connectionTimer=setTimeout(()=>{if(online.socket===socket&&online.mode==='connecting')fallback();},10000);
     socket.onopen=()=>{
       if(online.socket!==socket)return;
       transmit({type:'join',version:S.VERSION,...request,profile:{
-        name:savedProfileName,skin:cosProfile.skin,body:cosProfile.body,trail:cosProfile.trail,dance:cosProfile.dance,
+        name:savedProfileName,skin:cosProfile.skin,body:cosProfile.body,back:cosProfile.back,trail:cosProfile.trail,dance:cosProfile.dance,
         skinTone:freeLook.skin,hair:freeLook.hair,cloth:freeLook.cloth
       }});
     };
@@ -290,7 +296,7 @@
       }
       if(data.type==='welcome'&&data.version===S.VERSION){
         clearTimeout(online.connectionTimer);
-        online.mode='waiting';online.id=data.id;online.waitState=data.wait;online.waitArrived=performance.now();online.combat=data.combat;
+        chooseOffline.hidden=true;online.mode='waiting';online.id=data.id;online.waitState=data.wait;online.waitArrived=performance.now();online.combat=data.combat;
         online.roster=new Map(data.roster.map(a=>[a.id,a]));online.geometry=S.sanctuaryCollider();
         status.textContent='Sala online';showWaiting();
         if(request.mode==='public')online.connectionTimer=setTimeout(()=>{if(online.socket===socket&&waiting())fallback();},22000);
@@ -436,12 +442,14 @@
     const out={kind:skill?'ability':'slash',skill,combo:!skill&&!!moves,move:!skill?moves?.[a.index]:null,
       profile:weaponProfile(w,'human'),target:[a.tx,a.ty],angle:a.angle,index:a.index,
       time:Math.max(0,(at-a.start)/S.HZ),release:(a.fire-a.start)/S.HZ,dur:(a.end-a.start)/S.HZ,
-      fired:at>=a.fire,net:true,id:a.id,sequence:a.sequence};
+      fired:at>=a.fire,net:true,id:a.id,sequence:a.sequence,countered:a.countered};
     return out;
   }
 
   function syncSelf(self,time){
-    const key=[self.w?.id,self.w?.rank,self.r?.id,self.r?.rank].join('/');
+    hero.helmet=self.h||null;
+    $('dropHelmet').hidden=!hero.helmet||phaseBR!=='match';
+    const key=[self.w?.id,self.w?.rank,self.w?.damageUnits,self.r?.id,self.r?.rank].join('/');
     if(key!==online.gearKey){
       online.gearKey=key;equipped=self.w;armor=self.r;wid=equipped?.id??bare;weaponRank=equipped?.rank||0;
       freeBare();
@@ -455,10 +463,12 @@
       if(!confirmed.fired){
         confirmed.target=[self.ac.tx,self.ac.ty];confirmed.angle=self.ac.angle;
         confirmed.index=self.ac.index;
+        confirmed.countered=self.ac.countered;
       }
     }
     const predicted=action?.local&&!action.confirmed;
     resource=Math.max(0,self.mp-(predicted?action.skill?.cost||0:0));
+    if(phaseBR==='match'&&self.hp<stats.hp)noteLootCombat();
     stats.hp=self.hp;stats.pots=self.pots;eliminations=self.kills;
     cooldowns=self.cd.map(n=>Math.max(0,(n-time)/S.HZ));
     if(predicted&&action.slot>=0)cooldowns[action.slot]=Math.max(cooldowns[action.slot],action.skill.cd-action.time);
@@ -466,6 +476,7 @@
     hero.silencedUntil=t+Math.max(0,(self.silence-time)/S.HZ);hero.netViewers=self.viewers;
     stealthTime=Math.max(0,(self.veil-time)/S.HZ);
     shieldTime=Math.max(0,(self.fort-time)/S.HZ);
+    hero.breachedUntil=t+Math.max(0,((self.breach||0)-time)/S.HZ);
     if(self.roll>time){
       if(!action||action.kind!=='dive')action=actionFrom(self,time);
     }else if(!action?.local&&!(action?.kind==='dive'&&!action.net)){
@@ -556,11 +567,14 @@
     reconcile(self,frame.tick,blink);
     syncLoot(frame);
     for(const event of frame.events){
+      if(event.type==='hit'&&(event.actor===online.id||event.source===online.id))noteLootCombat();
       if(event.type==='elimination'){
         const own=event.source===online.id,victim=event.actor===online.id;
         const source=own?'Você':event.sourceName||online.roster.get(event.source)?.profile.name||'Arena';
         const target=victim?'Você':event.targetName||online.roster.get(event.actor)?.profile.name||'Sobrevivente';
-        logBR({id:event.actor+':'+event.tick,source,target,cause:event.cause,family:event.family,own,victim});
+        logBR({id:event.actor+':'+event.tick,source,target,cause:event.cause,family:event.family,own,victim,
+          customSource:!own&&source!=='Sobrevivente'&&online.roster.has(event.source),
+          customTarget:!victim&&target!=='Sobrevivente'&&online.roster.has(event.actor)});
         continue;
       }
       online.events.push(event);
@@ -643,7 +657,7 @@
       const d=fresh?0:Math.hypot(x-a.x,y-a.y);
       Object.assign(a,{x,y,a:S.angleMix(row.a,other.a,mixAt),hp:row.hp,dead:row.dead,hop:S.lerp(row.hop,other.hop,mixAt),
         netInView:true,netViewers:row.viewers,slowUntil:t+Math.max(0,(row.slow-at)/S.HZ),veilUntil:t+Math.max(0,(row.veil-at)/S.HZ),
-        weapon:row.w,armor:row.r,ci:freeStyle(row.w?.id),atk:actionFrom(row,at),netDance:stamp(row.emote,at),emoji:stamp(row.emoji,at),netWinner:earlier.winner===row.id});
+        weapon:row.w,armor:row.r,helmet:row.h,ci:freeStyle(row.w?.id),atk:actionFrom(row,at),netDance:stamp(row.emote,at),emoji:stamp(row.emoji,at),netWinner:earlier.winner===row.id});
       if(a.atk)a.drawUntil=t+1.8;
       if(dt>0){updateActorGait(a,d,dt);trail(a,d,dt);}
       bots.push(a);
@@ -690,10 +704,10 @@
     }else sound('impact',style);
   }
 
-  function showImpact(e,sequence){
+  function showImpact(e,sequence,source){
     const style=e.style,range=e.r??(e.range||e.radius);
-    pushFX('arenaBurst',e.x,e.y,range,.33,0,{shape:e.shape||e.type,angle:e.angle,arc:e.arc,
-      radius:e.radius,tint:e.tint,attackStyle:style,cross:e.cross,netSequence:sequence});
+    pushFX('arenaBurst',e.x,e.y,range,style==='ice'&&e.wid===36?COMBAT.weapons[36].skills[1].freeze:.33,0,{shape:e.shape||e.type,angle:e.angle,arc:e.arc,attackOwner:source,
+      wid:e.wid,strikeIndex:e.index,radius:e.radius,tint:e.tint,attackStyle:style,cross:e.cross,netSequence:sequence});
     if(style==='meteor'&&!e.meteorVisual)pushFX('meteor',e.x,e.y,range,1.05,0,{delay:.32,hit:true,visualOnly:true,netSequence:sequence});
     if(style==='tornado'||style==='ice')pushFX(style,e.x,e.y,e.radius,.55,0,{netSequence:sequence});
   }
@@ -717,6 +731,8 @@
       S.slide(origin,dx*advance,dy*advance,online.geometry);
     }
     cast.packets=S.attackPackets(w,skill,{tx,ty,angle,dx,dy,index:cast.index},origin,online.geometry,kit.colors);
+    // The server alone confirms a successful parry and sends its impacts.
+    if(skill?.shape==='parry')cast.packets=[];
     for(const packet of cast.packets){
       packet.delay=Math.round(packet.delay*S.HZ)*S.STEP;
       if(skill?.shape==='meteorRain'){
@@ -743,14 +759,14 @@
           const stride=Math.min(age*packet.speed,packet.distance);
           const distance=online.geometry.path(packet.x,packet.y,packet.dx,packet.dy,stride,.075);
           if(stride>distance+.001||stride>=packet.distance)continue;
-          arenaAttacks.push({...packet,x:packet.x+packet.dx*distance,y:packet.y+packet.dy*distance,age});
+          arenaAttacks.push({...packet,x:packet.x+packet.dx*distance,y:packet.y+packet.dy*distance,age,wid:cast.wid,owner:hero});
         }else if(packet.type==='trap'){
-          if(!packet.shown&&age<packet.lifetime)arenaAttacks.push({...packet,age});
+          if(!packet.shown&&age<packet.lifetime)arenaAttacks.push({...packet,age,wid:cast.wid});
         }else if(!packet.shown&&age>=packet.delay){
           const origin=packet.follow?{x:hero.x,y:hero.y}:packet;
-          showImpact({...packet,x:origin.x,y:origin.y},cast.sequence);
+          showImpact({...packet,wid:cast.wid,x:origin.x,y:origin.y},cast.sequence,hero);
           packet.shown=true;
-        }else if(!packet.shown)arenaAttacks.push({...packet,age});
+        }else if(!packet.shown)arenaAttacks.push({...packet,age,wid:cast.wid});
       }
     }
   }
@@ -771,11 +787,18 @@
       if(e.type==='shotEnd'&&packet){
         packet.ended=true;
       }else if(e.type==='impact'&&distBR(e,arenaViewer())<29){
-        if(!packet?.shown)showImpact({...e,meteorVisual:packet?.meteorVisual},cast?.sequence);
-        if(packet)packet.shown=true;
+        if(e.shape==='shot'){
+          if(globalThis.EmberWeaponMaster?.supports(e.wid))showImpact(e,cast?.sequence,own?hero:who);
+        }else{
+          if(!packet?.shown)showImpact({...e,meteorVisual:packet?.meteorVisual},cast?.sequence,own?hero:who);
+          if(packet)packet.shown=true;
+        }
       }else if(e.type==='practiceHit'){
         if(gfHitSparks.length>=18)gfHitSparks.shift();
         gfHitSparks.push({x,y,z:heightAt(x,y)+1,start:gfClock,col:e.tint||'#ffca72'});
+      }else if(e.type==='combatFeedback'){
+        const target=own?hero:who;
+        if(target)combatFeedback(e.kind,target,e.amount);
       }else if(e.type==='hit'){
         const target=own?hero:who;
         if(target)target.gfFlash=gfClock+.13;
@@ -942,7 +965,7 @@
       if(distBR(cache,hero)>AUTO_LOOT_RADIUS){online.autoTried.delete(cache.id);continue;}
       if(online.pendingLoot.has(cache.id)||online.autoTried.has(cache.id))continue;
       const eligible=kind==='fragment'||kind==='potion'&&stats.pots<6||
-        !action&&!online.prediction?.motion&&(kind==='weapon'&&!equipped||kind==='armor'&&!armor);
+        !action&&!online.prediction?.motion&&(kind==='weapon'&&!equipped||kind==='armor'&&!armor||kind==='helmet'&&!hero.helmet);
       if(eligible){
         online.autoTried.add(cache.id);hideLoot(cache,0,now);
       }

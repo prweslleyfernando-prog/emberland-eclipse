@@ -22,7 +22,30 @@
     id,name,body,rarity,desc,kind,main,accent,leg,boot,cloak,
     price:{Rara:360,'Épica':175,'Lendária':270}[rarity],coin:rarity==='Rara'?'embers':'crystals'
   }));
+  const evolution=[
+    ['aurora-vanguard','Vanguarda da Alvorada','m','Épica','Peitoral de porcelana, crista solar e ombreira em degraus','plate','#424c59','#f2ca87','#393e4e','#262b39','#c0a07e'],
+    ['astral-duelist','Duelista Astral','f','Épica','Diadema orbital, trança lateral e grevas esmaltadas','plate','#394260','#ddc7a2','#444669','#252b43','#7773a1'],
+    ['cinder-margrave','Margrave da Fornalha','m','Lendária','Máscara de forja, anéis de ferro e ombreira de escória','plate','#493234','#f3a965','#423333','#201d28','#864738'],
+    ['ember-warmaster','Mestra das Brasas','f','Lendária','Capacete de chifres curtos, cabelo assimétrico e placas fendidas','plate','#5a292b','#ffae72','#492d36','#2f2337','#823849'],
+    ['jade-swordsman','Espadachim de Jade','m','Rara','Cabelo preso, casaco transpassado e talismãs de jade','ranger','#36534e','#a6d8ab','#434641','#2b3939','#627c61'],
+    ['veil-assassin','Assassina do Véu','f','Épica','Máscara de meia-face, tranças duplas e lâminas de ombro','shadow','#302e46','#c7aedf','#37334f','#1c202b','#695f85']
+  ].map(([id,name,body,rarity,desc,kind,main,accent,leg,boot,cloak])=>({
+    id,name,body,rarity,desc,kind,main,accent,leg,boot,cloak,evolution:true
+  }));
+  skins.push(...evolution);
+  const backs=[
+    ['angel','Asas angelicais','Lendárias','Penas sobrepostas com bordas de marfim','#f6e7cf','#a8a9ba'],
+    ['demon','Asas demoníacas','Épicas','Membranas recortadas e dedos de obsidiana','#a54d63','#463044'],
+    ['dragon','Asas dracônicas','Épicas','Placas de escamas e pontas arqueadas','#7fbc9e','#365951'],
+    ['crystal','Asas cristalinas','Lendárias','Prismas facetados em leque','#a5cfeb','#6273a6'],
+    ['spectral','Asas espectrais','Épicas','Fitas de névoa com pontas desfiadas','#bea6db','#544c78'],
+    ['royal','Capa real','Lendária','Bainha dourada e brasão bordado','#874252','#e4bd75'],
+    ['shadow','Capa sombria','Épica','Tecido escuro em duas pontas','#323443','#746d98'],
+    ['traveler','Capa de aventureiro','Rara','Lona de viagem curta com remendos','#676347','#af9872']
+  ].map(([id,name,rarity,desc,main,accent])=>({id,name,rarity,desc,main,accent}));
   const byId=new Map(skins.map(skin=>[skin.id,skin]));
+  const backById=new Map(backs.map(item=>[item.id,item]));
+  const back=value=>value==='none'||backById.has(value)?value:'signature';
   const body=(value,skin)=>byId.get(skin)?.body||(value==='f'?'f':'m');
-  return Object.freeze({skins,byId,body});
+  return Object.freeze({skins,evolution,backs,backById,back,byId,body});
 });

@@ -26,7 +26,7 @@
 }
 #mobileControls #touchStick small{display:none;}
 :is(#mobileControls,.touchEditorStage) .touchAct{
- --base-size:43;display:grid;place-items:center;isolation:isolate;overflow:hidden;
+ --base-size:48;display:grid;place-items:center;isolation:isolate;overflow:hidden;
  background:radial-gradient(circle at 50% 34%,#363048e8,#191426ec 72%);color:#f4eaff;
  border:1px solid #caa9f28f;box-shadow:inset 0 0 0 2px #a57bd82a,0 4px 14px #08061085;
 }
@@ -37,21 +37,21 @@
  position:absolute;inset:auto 0 3px;text-align:center;line-height:1;font:800 clamp(9px,2.9vh,11px)/1 system-ui;text-shadow:0 1px 4px #070510;
 }
 :is(#mobileControls,.touchEditorStage) [data-act=attack]{
- --base-size:68;--default-x:calc(100% - 70 * var(--touch-u));--default-y:calc(100% - 65 * var(--touch-u));
+ --base-size:74;--default-x:calc(100% - 75 * var(--touch-u));--default-y:calc(100% - 65 * var(--touch-u));
  color:#fff2ce;border-color:#ffcf88;background:radial-gradient(circle at 42% 27%,#a85331ec,#53283ae9);
 }
 :is(#mobileControls,.touchEditorStage) [data-act=s0]{--default-x:calc(100% - 164 * var(--touch-u));--default-y:calc(100% - 67 * var(--touch-u));}
-:is(#mobileControls,.touchEditorStage) [data-act=s1]{--default-x:calc(100% - 149 * var(--touch-u));--default-y:calc(100% - 116 * var(--touch-u));}
+:is(#mobileControls,.touchEditorStage) [data-act=s1]{--default-x:calc(100% - 154 * var(--touch-u));--default-y:calc(100% - 119 * var(--touch-u));}
 :is(#mobileControls,.touchEditorStage) [data-act=s2]{--default-x:calc(100% - 108 * var(--touch-u));--default-y:calc(100% - 148 * var(--touch-u));}
 :is(#mobileControls,.touchEditorStage) [data-act=s3]{--default-x:calc(100% - 57 * var(--touch-u));--default-y:calc(100% - 153 * var(--touch-u));}
 :is(#mobileControls,.touchEditorStage) [data-act=potion]{
- --base-size:35;--default-x:calc(100% - 23 * var(--touch-u));--default-y:calc(100% - 111 * var(--touch-u));color:#f99fa8;
+ --base-size:40;--default-x:calc(100% - 24 * var(--touch-u));--default-y:calc(100% - 116 * var(--touch-u));color:#f99fa8;
 }
 :is(#mobileControls,.touchEditorStage) [data-act=emotes]{
  --base-size:32;--default-x:calc(100% - 21 * var(--touch-u));--default-y:calc(100% - 23 * var(--touch-u));color:#d9c3f2;
 }
 :is(#mobileControls,.touchEditorStage) [data-act=dodge]{
- --base-size:34;--default-x:calc(100% - 123 * var(--touch-u));--default-y:calc(100% - 23 * var(--touch-u));color:#a2dff5;
+ --base-size:39;--default-x:calc(100% - 131 * var(--touch-u));--default-y:calc(100% - 24 * var(--touch-u));color:#a2dff5;
 }
 :is(#mobileControls,.touchEditorStage) [data-act=loot]{
  --base-size:43;--default-x:50%;--default-y:calc(100% - 88 * var(--touch-u));color:#ffe2aa;border-color:#ffd28d;
