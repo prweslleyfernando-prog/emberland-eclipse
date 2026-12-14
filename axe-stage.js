@@ -198,11 +198,11 @@
    point:(length,width)=>add(add(R,blade,length),edge,width)};
  }
  // Lab-only geometry. Both lips use the same coordinates as the sampled cutting edge.
- function axe(R,d,e){
+ function axe(R,d,e,spacing=sampleNow.spacing){
   const normal=norm(cross(d,e));
   const at=(length,width=0,depth=0)=>add(add(add(R,d,length),e,width),normal,depth);
   const basis=[e,normal,d];
-  const butt=-sampleNow.spacing-.03;
+  const butt=-spacing-.03;
   segment(at(butt),at(.902),.073,.073,'#69442e',normal);
   for(const end of [butt+.01,.128,.588,.858]){
    box(at(end),[.099,.099,.038],end===.588?'#d6a45d':'#af844e',basis);
@@ -435,7 +435,7 @@
     strike(i,age);
    });
   }
-  globalThis.EmberAxe={poseFor,weaponFor,begin(){ribbons.length=0;}};
+  globalThis.EmberAxe={poseFor,weaponFor,drawMesh(R,d,e){axe(R,d,e,.36);},begin(){ribbons.length=0;}};
   return;
  }
  drawCombat=function(){

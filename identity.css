@@ -297,6 +297,50 @@ body.touchMode .desktopHints { display: none; }
 #deviceSettings #deviceCloseX{position:absolute;top:8px;right:8px;width:40px;height:40px;padding:0;color:#fff3d7;background:#454056;border-color:#ac926e;font:700 26px/1 system-ui}
 
 .lootBadge[hidden]{display:none}
+#quickStats {
+ position:absolute;top:max(9px,env(safe-area-inset-top));left:max(9px,env(safe-area-inset-left));
+ display:flex;gap:4px;pointer-events:none;font:650 10px/1.2 Inter,system-ui,sans-serif;
+ font-variant-numeric:tabular-nums;color:#ede8ef;
+}
+#quickStats[hidden],#quickStats span[hidden]{display:none}
+#quickStats span{background:#161b24e8;border:1px solid #8995a34a;border-radius:4px;padding:3px 5px;white-space:nowrap}
+#quickStats [data-quality=good]{color:#9ee9af}
+#quickStats [data-quality=fair]{color:#ffd287}
+#quickStats [data-quality=poor]{color:#ffaaa7}
+.quickStatsSettings{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0}
+.quickStatsSettings label{display:flex;align-items:center;gap:6px}
+.quickStatsSettings input{width:auto}
+body.touchMode #brStatus {
+ top:calc(env(safe-area-inset-top) + 5px);left:50%;max-width:calc(100vw - 240px);
+ padding:3px 7px;gap:5px;font-size:9px;
+}
+body.touchMode #brStatus strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+body.touchMode #brStatus span{white-space:nowrap;font-size:8px}
+body.touchMode #brStatus b{font-size:10px}
+body.touchMode #matchTools {
+ top:calc(env(safe-area-inset-top) + 4px);bottom:auto;right:calc(env(safe-area-inset-right) + 6px);
+ max-width:none;z-index:3;
+}
+body.touchMode #hudTools{gap:4px}
+body.touchMode #hudTools button{width:32px;height:30px}
+body.touchMode #matchMap {
+ top:calc(env(safe-area-inset-top) + 40px);right:calc(env(safe-area-inset-right) + 8px);
+ width:clamp(58px,18vh,76px);
+}
+body.touchMode #zoneClock{top:calc(100% + 2px);font-size:8px;padding:2px 4px}
+body.touchMode #brFeed{top:calc(env(safe-area-inset-top) + 40px);right:calc(env(safe-area-inset-right) + clamp(68px,20vh,86px));width:min(160px,24vw)}
+body.touchMode #brFeed .feedRow{padding:2px 4px;gap:3px;font-size:9px}
+body.touchMode #matchActions {bottom:calc(env(safe-area-inset-bottom) + 6px);width:min(34vw,245px);gap:2px}
+body.touchMode .matchMeter{height:12px;border-radius:3px}
+body.touchMode .matchMeter span{padding:0 4px;font-size:7px}
+body.touchMode .matchMeter b{font-size:8px}
+body.touchMode #matchActions > .toast{padding:2px 5px;border-radius:4px;font-size:9px}
+body.touchMode #casting,body.touchMode #slowStatus{font-size:8px;padding:2px 4px}
+body.touchMode #quickStats{gap:2px;font-size:8px;flex-direction:column}
+@media(max-width:600px) and (orientation:landscape){
+ body.touchMode #brStatus{top:calc(env(safe-area-inset-top) + 36px);max-width:47vw}
+ body.touchMode #brFeed{top:calc(env(safe-area-inset-top) + 59px)}
+}
 #deviceSettings article button{color:#f7ebd7}
 #deviceSettings article button:disabled{color:#c8c3cb}
 #deviceSettings article .focusSetting{display:flex;align-items:center;gap:8px}

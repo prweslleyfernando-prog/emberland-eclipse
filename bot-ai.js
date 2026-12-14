@@ -202,7 +202,7 @@
   }
 
   function contests(m,p,loot,now) {
-    return loot?.type==='chest' && !loot.used && distance(p,loot)<2.1 && p.hp>.48*p.max &&
+    return (loot?.type==='chest'||loot?.type==='ancestral') && !loot.used && distance(p,loot)<2.1 && p.hp>.48*p.max &&
       (!m.seen || distance(p,m.seen)>4.2+m.personality.risk*5) &&
       (p.hold || m.personality.loot>0 || !p.weapon) && now>=m.nextAttack-.85;
   }

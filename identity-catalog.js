@@ -1,9 +1,10 @@
 (function(root,factory){
-  const catalog=factory();
+  const catalog=factory(typeof module==='object'&&module.exports?require('./premium-catalog'):root.EmberPremiumCatalog);
   if(typeof module==='object'&&module.exports)module.exports=catalog;
   else root.EmberIdentity=catalog;
-})(globalThis,function(){
+})(globalThis,function(premium){
   'use strict';
+  premium??={skins:[],backs:[],dances:[]};
 
   const skins=[
     ['eclipse-samurai','Samurai do Eclipse','m','Épica','Kabuto crescente e placas lamelares','plate','#26313f','#d6ad73','#343842','#23252d','#584458'],
@@ -32,7 +33,7 @@
   ].map(([id,name,body,rarity,desc,kind,main,accent,leg,boot,cloak])=>({
     id,name,body,rarity,desc,kind,main,accent,leg,boot,cloak,evolution:true
   }));
-  skins.push(...evolution);
+  skins.push(...evolution,...premium.skins.map(s=>({...s,evolution:true})));
   const backs=[
     ['angel','Asas angelicais','Lendárias','Penas sobrepostas com bordas de marfim','#f6e7cf','#a8a9ba'],
     ['demon','Asas demoníacas','Épicas','Membranas recortadas e dedos de obsidiana','#a54d63','#463044'],
@@ -43,9 +44,11 @@
     ['shadow','Capa sombria','Épica','Tecido escuro em duas pontas','#323443','#746d98'],
     ['traveler','Capa de aventureiro','Rara','Lona de viagem curta com remendos','#676347','#af9872']
   ].map(([id,name,rarity,desc,main,accent])=>({id,name,rarity,desc,main,accent}));
+  backs.push(...premium.backs);
+  const dances=premium.dances;
   const byId=new Map(skins.map(skin=>[skin.id,skin]));
   const backById=new Map(backs.map(item=>[item.id,item]));
   const back=value=>value==='none'||backById.has(value)?value:'signature';
   const body=(value,skin)=>byId.get(skin)?.body||(value==='f'?'f':'m');
-  return Object.freeze({skins,evolution,backs,backById,back,byId,body});
+  return Object.freeze({skins,evolution,backs,dances,backById,back,byId,body});
 });

@@ -28,8 +28,8 @@
  cv.parentElement.append(marker);
  function active(){return enabled&&phaseBR==='match'&&!heroOut&&!paused&&!globalThis.EmberOnline?.active&&!gameInputBlocked()&&$('mapModal').hidden;}
  function valid(actor){
-  return actor?.bot&&bots.includes(actor)&&rivalAlive(actor)&&!(actor.veilUntil>t)&&distBR(actor,hero)<=16&&
-   inRenderView(actor.x,actor.y,1.8)&&rivalLineClear(hero.x,hero.y,actor.x,actor.y);
+  return actor?.bot&&bots.includes(actor)&&rivalAlive(actor)&&!(actor.veilUntil>t)&&globalThis.EmberBlessingUI?.visible(actor,hero)!==false&&distBR(actor,hero)<=16&&
+   inRenderView(actor.x,actor.y,heightAt(actor.x,actor.y)+1.8)&&rivalLineClear(hero.x,hero.y,actor.x,actor.y);
  }
  function screenBody(actor){
   const z=heightAt(actor.x,actor.y)+(actor.hop||0);
@@ -109,7 +109,7 @@
    visible=valid(target);nextCheck=now+80;
    if(visible)lastSeen=now;else if(now-lastSeen>550){clear();return;}
   }
-  const show=visible&&!(target.veilUntil>t);
+  const show=visible&&!(target.veilUntil>t)&&globalThis.EmberBlessingUI?.visible(target,hero)!==false;
   marker.hidden=!show;
   if(show){
    const p=proj(target.x,target.y,heightAt(target.x,target.y)+1.98+(target.hop||0));

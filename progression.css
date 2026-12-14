@@ -1,0 +1,80 @@
+#profileEdit .progLobbySummary{display:flex;align-items:center;gap:5px;margin-top:3px;color:#e8ad64;font:600 10px Inter,system-ui,sans-serif}
++.progLobbySummary:empty{display:none!important}
++.progLobbySummary progress{width:38px;height:4px}
++.progLobbySummary .progBadge{display:block;width:13px;height:13px}
+#profileEdit .progLobbyTitle{display:block;max-width:92px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
++#progressionDialog{color:#f0ede5;background:#211e2b;border:1px solid #6d5862;border-top:2px solid #ba8d63;padding:0;width:min(92vw,720px);max-width:92vw;
++ max-height:calc(100vh - 22px);max-height:calc(100dvh - 22px);overflow:hidden;font:500 14px Inter,system-ui,sans-serif;box-shadow:0 18px 60px #100e15b0}
++#progressionDialog[open]{display:flex;flex-direction:column}
++#progressionDialog::backdrop{background:#17141eb6}
++#progressionDialog header{flex:none;background:#292331;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 14px;border-bottom:1px solid #5b4a59}
++#progressionDialog h2,#progressionDialog h3{font-family:"Barlow Condensed",Inter,system-ui,sans-serif;color:#f2dcc5;margin:0;font-weight:700}
++#progressionDialog h2{font-size:27px;line-height:1}
++#progressionDialog h3{font-size:20px}
++#progressionDialog p{color:#dacfc8;margin:5px 0 12px;line-height:1.45}
++#progressionClose{font:600 24px Inter,system-ui,sans-serif;line-height:1;width:35px;height:34px;border-radius:2px}
++#progressionDialog button{color:#f4e7de;background:#302836;border:1px solid #725d69;border-radius:2px;min-height:34px}
++#progressionDialog button:focus-visible,#progressionDialog input:focus-visible,#progressionDialog select:focus-visible{outline:2px solid #edbb80;outline-offset:2px}
++#progressionDialog button.gold{color:#211b24;background:#e6b681;border-color:#efc898}
++#progressionDialog button:disabled{opacity:.65}
++#progressionTabs{flex:none;touch-action:pan-x;display:flex;overflow-x:auto;gap:4px;padding:6px 12px;border-bottom:1px solid #5b4a59}
++#progressionTabs button{white-space:nowrap;padding:4px 8px;border-color:transparent;background:none;font:650 12px Inter,system-ui,sans-serif}
++#progressionTabs [aria-current]{background:#372c3b;color:#ffe0ad;border-color:#806159;border-bottom-color:#e8ad64}
++#progressionBody{overflow:auto;touch-action:pan-y;padding:12px 14px;min-height:0;overscroll-behavior:contain;scrollbar-color:#917280 #27232f}
++#progressionStatus{margin:0 14px;padding:7px 0;min-height:15px;color:#ffd3a0;font-size:12px;flex:none}
++#progressionStatus:empty{min-height:0}
++#progressionDialog label{font:600 12px Inter,system-ui,sans-serif;color:#e1cabe;display:grid;gap:3px}
++#progressionDialog :is(input,select){width:100%;min-width:100px;box-sizing:border-box;border:1px solid #796675;background:#1c1a24;color:#f3ebe4;
++ font:500 14px Inter,system-ui,sans-serif;border-radius:2px;min-height:35px;padding:4px 8px;touch-action:auto;user-select:text;-webkit-user-select:text}
++#progressionDialog select{color-scheme:dark}
++.progProfileHead,.progActions,.progFilters{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
++.progProfileHead{margin-bottom:10px;gap:12px}
++.progProfileHead h3{overflow-wrap:anywhere}
++.progProfileHead small,.progProfileHead progress{display:block;margin:3px 0}
++.progPortrait{width:57px;aspect-ratio:1;background:#312836;border:1px solid #806359;padding:3px}
++.progPortrait svg{display:block;width:100%;height:100%}
++#progressionDialog progress,.progLobbySummary progress{accent-color:#e7ad72}
++.progBadge{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
++.progProfileHead .progBadge{width:30px;height:30px}
++.progForm{max-width:410px;display:grid;gap:8px}
++.progForm small{color:#d1c6c6;font-size:11px}
++.progForm .progActions{margin-top:3px}
++.progActions button,#progressionBody>button{padding:4px 9px}
++.progFilters{align-items:end;margin-bottom:10px}
++.progGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(109px,100%),1fr));gap:5px;margin-bottom:12px}
++.progMetric{background:#302634;border-left:1px solid #886754;padding:5px 7px;display:grid;gap:3px}
++.progMetric small{color:#dccabf;font-size:10px}
++.progMetric strong{color:#f6e6d7;font-size:13px;overflow-wrap:anywhere}
++.progHistory,.progAchievements{margin:0;padding:0;list-style:none}
++.progHistory li,.progAchievements li,.progCollectionRow{display:grid;align-items:center;column-gap:8px;row-gap:3px;padding:6px;
++ border-bottom:1px solid #514153;background:#2b2432}
++.progHistory li{grid-template-columns:auto minmax(72px,1fr) auto auto}
++.progHistory li small:last-child{grid-column:2/-1}
++.progHistory small,.progHistory time,.progAchievements small,.progCollectionRow span{font-size:11px;color:#d7c9c8}
++.progHistory strong,.progHistory b{color:#fbd193;font-size:12px}
++.progLeaderboard li{grid-template-columns:28px 24px minmax(0,1fr) auto}
++.progLeaderboard li.own{border-left:2px solid #e8ad64}
++.progAchievements li{grid-template-columns:24px minmax(0,1fr) auto}
++.progAchievements strong,.progAchievements small{display:block;margin:2px 0}
++.progAchievements li>div:last-child{text-align:right}
++.progCollectionRow{grid-template-columns:minmax(55px,1fr) 2fr auto;cursor:pointer}
+.progCollectionItems{margin:0;padding:0 6px;list-style:none;background:#28202d}
+.progCollectionItems li{display:flex;justify-content:space-between;gap:6px;padding:4px;border-bottom:1px solid #4a3c4b}
+.progCollectionItems small{color:#dec7af;text-align:right}
+.progCollection{margin-bottom:4px}
++.progDivisions{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px}
++.progDivisions span{display:flex;align-items:center;gap:3px;padding:3px 5px;background:#302735}
++.progDivisions .progBadge{width:17px;height:17px}
++#progressionReward{margin:5px 0;color:#fbd193;font:650 14px Inter,system-ui,sans-serif}
++@media(max-width:560px),(max-height:520px){
++ #progressionDialog{width:min(94vw,660px);max-width:94vw;font-size:12px}
++ #progressionDialog header,#progressionBody{padding:7px 9px}
++ #progressionDialog h2{font-size:22px}
++ #progressionTabs{padding:4px 8px}
++ #progressionDialog input{font-size:16px}
++ #progressionStatus{margin:0 9px}
++ .progHistory li{grid-template-columns:auto minmax(58px,1fr) auto}
++ .progHistory li small:last-child{grid-column:auto}
++ .progLeaderboard li{grid-template-columns:28px 24px minmax(0,1fr) auto}
++}
+

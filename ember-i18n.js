@@ -78,12 +78,12 @@
   }
   if(!onlyAttr)for(const child of node.childNodes)apply(child);
  }
- function switchTo(value){
+ function switchTo(value,{persist=true}={}){
   if(!Object.hasOwn(languages,value)||value===locale)return;
   locale=value;
   numberFormat=numbered();cache.clear();
   document.documentElement.lang=languages[locale];
-  try{localStorage.setItem(key,locale);}catch{}
+  if(persist)try{localStorage.setItem(key,locale);}catch{}
   apply(document.body);
   window.dispatchEvent(new Event('emberland-language'));
  }

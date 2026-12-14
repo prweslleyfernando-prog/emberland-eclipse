@@ -1,0 +1,274 @@
+:root {
+ --vi-stone:#171923;
+ --vi-deep:#11121a;
+ --vi-iron:#282935;
+ --vi-paper:#f2e7d7;
+ --vi-quiet:#bfb5ad;
+ --vi-line:#55505a;
+ --vi-rim:#86705a;
+ --vi-copper:#d5a36f;
+ --vi-amber:#edb979;
+ --vi-aubergine:#6d596f;
+}
+body.lobby-menu {
+ background-color:#1c1825;
+ background-image:url("assets/eclipse-audience-hall.webp"),url("assets/eclipse-courtyard.jpg");
+ background-position:center 46%;
+}
+#eclipseLobby{background:linear-gradient(90deg,#0d0d15df 0%,#11111a76 31%,transparent 54%,#11111a20 68%,#111019ac 100%)}
+#menuTopbar{min-height:68px;padding-block:7px;background:#191a23;border-bottom:1px solid var(--vi-rim);box-shadow:0 2px 0 #111018,0 5px 18px #0b0a10a6}
+#menuLogoWrap svg{color:var(--vi-amber);filter:drop-shadow(0 2px 0 #664b37)}
+#menuLogo{color:#f3e4d2}
+#menuLogo span{color:var(--vi-copper)}
+#menuTabs .menuTab{font-size:clamp(15px,1.75vw,24px);min-width:clamp(62px,8.7vw,138px);border-radius:0;border-color:transparent;background:none;color:#cec5bc;position:relative}
+#menuTabs .menuTab::after{position:absolute;content:"";bottom:0;left:27%;right:27%;height:1px;background:transparent}
+#menuTabs .menuTab:is(.active,:hover){color:#fde7ca;background:#302735;border-color:#675062}
+#menuTabs .menuTab.active::after{background:var(--vi-amber)}
+#menuTopbar .currency{border-radius:1px;background:#211e28;border-color:#554c54}
+#menuTopbar #lobbyActions{gap:8px}
+#onlineSetup summary,#menuTopbar .hudTool,body.lobby-menu #deviceSettingsBtn{border-color:#635761;background:#262330;border-radius:2px}
+#onlineSetup .onlineFields{border-radius:2px}
+#profileEdit{border-radius:0;background:#211e2be8;border-color:#5f515d;border-left-color:var(--vi-copper);padding:7px 13px 7px 6px}
+#profileAvatar{background:#392f3d}
+#profileNickname{font-size:14px;color:var(--vi-paper)}
+#profileEdit small,#menuHeroHint{color:#d9cdbe}
+#menuHeroHint{position:absolute;left:50%;bottom:clamp(12px,2.4vh,27px);transform:translateX(-50%);padding:3px 9px;border:0;border-block:1px solid #ba9e755b;background:#151520c4;font:600 11px var(--text);white-space:nowrap}
+#menuStory{margin-top:clamp(29px,10vh,104px)}
+#menuHeadline{font-size:clamp(42px,7.15vw,109px);transform:none;letter-spacing:-.012em;color:#f4e5d3;text-shadow:0 3px 0 #211924,0 8px 25px #100e19}
+#menuHeadline span{color:#e9b980}
+#menuSub{font-size:clamp(13px,1.5vw,21px);color:#e6d8cb}
+#menuSub::before{height:1px;width:min(17vw,212px);background:#ad8665;box-shadow:0 4px 0 #bc92714b}
+#lobbyContent .entryAccess label,#lobbyContent .entryAccess button,#lobbyContent .entryAccess select{border-radius:2px;background:#211f2ae8;border-color:#6b5a66;color:#e4dacd}
+#menuBottomRight,#cosPanel,#deviceSettings article,#brEnd .window,#profileDialog,#freeWait{
+ border-radius:2px;
+ border:1px solid var(--vi-rim);
+ background-color:var(--vi-stone);
+ background-image:repeating-linear-gradient(135deg,#e0cbae06 0 1px,transparent 1px 5px);
+ box-shadow:inset 0 0 0 3px #0f10185e,0 8px 26px #0a08108f;
+}
+#menuBottomRight{bottom:clamp(31px,9vh,105px);width:min(28vw,375px);padding:16px;gap:9px}
+#menuBottomRight::before,#cosPanel::before,#brEnd .window::before{
+ content:"";position:absolute;pointer-events:none;inset:4px;
+ background:linear-gradient(var(--vi-copper),var(--vi-copper)) top left/14px 1px no-repeat,
+ linear-gradient(var(--vi-copper),var(--vi-copper)) top left/1px 14px no-repeat,
+ linear-gradient(var(--vi-copper),var(--vi-copper)) bottom right/14px 1px no-repeat,
+ linear-gradient(var(--vi-copper),var(--vi-copper)) bottom right/1px 14px no-repeat;
+}
+#gameModes legend{font:700 15px/1.2 var(--display);color:#decaad;margin-bottom:3px}
+#gameModes label{border-radius:1px;min-height:32px;background:#23222d;border-color:#4d4551;color:#d6cec9;padding:5px 9px 5px 21px}
+#gameModes label::before{content:"";position:absolute;left:9px;width:5px;height:5px;transform:rotate(45deg);border:1px solid #99858d}
+#gameModes label:has(input:checked){background:#3b2d35;color:#ffe7c8;border-color:#99755f}
+#gameModes label:has(input:checked)::before{background:#efbc81;border-color:#efbc81}
+#menuBottomRight #brStart,#brEnd #brAgain{color:#261b1a;background:#dfab75;border:1px solid #ffe1aa;border-radius:1px;box-shadow:inset 0 0 0 2px #76523588,0 2px 0 #241510;text-shadow:none}
+#menuBottomRight #brStart{min-height:54px;margin:0;font:800 clamp(25px,3vw,45px)/1 var(--display);letter-spacing:.045em}
+#menuBottomRight #brStart:hover,#brEnd #brAgain:hover{background:#f0c08c}
+#lobbyActions button,#cosPanel button,#deviceSettings article button,#brEnd button,#freeWait button{
+ transition:background-color .12s,border-color .12s,color .12s,box-shadow .12s;
+}
+#menuTabs button:active,#menuBottomRight button:active,#cosPanel button:active,#deviceSettings article button:active,#brEnd button:active{box-shadow:inset 0 2px 4px #0c090e85}
+.viLoadMark{width:15px;height:15px;flex:none;transform:rotate(45deg);border:1px solid #7b6166;border-top-color:#f5c692;animation:viLoader .9s steps(8) infinite}
+@keyframes viLoader{to{transform:rotate(405deg)}}
+#bootStatus{border:1px solid var(--vi-rim);box-shadow:inset 0 0 0 3px #211b27;background:#14151f;border-radius:1px;color:var(--vi-paper)}
+#freeWait{border-radius:2px;padding:12px 18px}
+#freeWait:not(.privateWaiting){min-width:min(280px,72vw)}
+#freeWait .lobbyTag{display:none}
+#freeWait #waitCount{font:750 clamp(16px,2.4vw,27px)/1.14 var(--display);color:#f4dfc5}
+#freeWait #waitTime{color:#d2c5bd}
+#freeWait .viLoadMark{display:none;margin:1px 11px 0 0;vertical-align:-2px}
+#freeWait[data-vi-state="connecting"] .viLoadMark{display:inline-block}
+#freeWaitFooter{border-radius:2px;background:#1b1a25e8;border-color:#756475}
+#freeWaitFooter button{border-radius:1px;background:#302833;color:#f0dfcc;border-color:#8c726b}
+#cosPanel{width:min(42vw,520px);left:clamp(12px,3vw,57px);padding:16px;gap:8px;background-color:#1b1924}
+#cosPanel .cosHead{z-index:1}
+.cosRestoreTools{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+#cosPanel #cosRestoreLook{font:600 10px/1.12 var(--text);min-height:34px;padding:4px 7px;border-radius:1px;background:#302639;border:1px solid #675567;color:#f1dec1;max-width:105px}
+#cosPanel #cosRestoreLook:disabled{opacity:.55;cursor:default}
+#cosPanel .cosHead small{display:none}
+#cosPanel .cosHead h2{font:800 clamp(24px,3.45vw,43px)/.95 var(--display);color:#f4e5d0;letter-spacing:.025em}
+#cosPanel #cosClose,#profileDialog button,#brEnd .toolbar button{border-radius:2px;background:#292635;border:1px solid #645763;color:#ebdfcc}
+#cosPanel #cosClose{width:36px;height:35px;padding:0;color:#efd2b2}
+#cosPanel #cosClose:hover,#deviceCloseX:hover{background:#493446}
+#cosPanel .cosFilters{gap:3px;padding:4px 0 5px;border-bottom:1px solid #6e5b67}
+#cosPanel .cosFilters button{flex:0 1 auto;min-height:31px;border-radius:1px;border-color:#514653;background:#24212d;color:#e2d5c8;padding:5px 8px;font-weight:620}
+#cosPanel .cosFilters button.active{background:#412e3b;color:#ffe1bd;border-color:#a77f6d}
+#cosPanel .cosItem{border-radius:0;border-color:#4a414f;border-inline-start:2px solid var(--item);background:#201e2a;min-height:44px}
+#cosPanel .cosItem.selected{background:#342a38;border-block-color:#8c7387}
+#cosPanel .cosItem.equipped{border-inline-end:2px solid #cfa16f}
+#cosPanel .cosPreview small{color:#c0b7bf}
+#cosPanel .cosPreview svg{background:#15151d;border:1px solid #74627660;padding:2px}
+#cosPanel .cosAction{border-radius:1px;border-color:#82685f;background:#342635;padding:7px 8px;color:#f2d5ae}
+#cosPanel .cosAction:disabled{border-color:#5f514e;background:#25212b;color:#cbbba7;opacity:1}
+#cosPanel .cosNote{color:#e0b993;min-height:1em;margin:0}
+#cosPanel .cosNote:empty{display:none}
+#cosPanel .cosFoot{color:#bdb1b8;margin:0}
+body.lobby-menu:has(#cosPanel:not([hidden])) .vi-equipped{left:66%}
+body.lobby-menu:has(#cosPanel:not([hidden])) #menuHeroHint{left:calc(50% + 16vw)}
+body.lobby-menu:has(#cosPanel:not([hidden])) #cosBubble{translate:16vw 0}
+#cosPanel .cosAdBox,#cosPanel .cosAdBox button{border-radius:1px;background:#322839;border:1px solid #756070;color:#f2deca}
+#cosWheel .cosNumber svg{width:23px;height:23px;color:#e7c69c}
+#cosPanel .cosNumber svg{width:23px;height:23px;border:0;background:none;color:#e7c69c}
+#cosPanel .cosEmojiGrid{grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+#cosPanel .cosEmojiGrid button{border-radius:1px;border-color:#60515e;background:#24212d}
+.vi-equipped{position:absolute;left:50%;bottom:clamp(35px,8vh,82px);transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:0;max-width:47vw;width:max-content;pointer-events:none;text-align:center;background:#16141dcc;border:1px solid #6f5a65;color:var(--vi-paper);z-index:3}
+.vi-equipped span{font:650 11px var(--text);padding:5px 8px;max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vi-equipped span+span{border-left:1px solid #6b555e;color:#d6b89a}
+#viPlayer{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:calc(env(safe-area-inset-left) + 11px);background:#15151eea;border-left:2px solid #ba946e;padding:4px 8px 4px 3px;display:flex;gap:5px;align-items:center;max-width:min(31vw,240px);min-width:98px;box-shadow:0 1px 2px #0c0b12}
+#viWeaponIcon{width:32px;height:32px;flex:none;border:1px solid var(--vi-weapon-rim,#76615b);background:#23202a}
+#viWeaponIcon svg{width:100%;height:100%;display:block}
+#viPlayer div{min-width:0}
+#viPlayer b,#viPlayer small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viPlayer b{font:750 17px/1.02 var(--display);color:#f5e6d5}
+#viPlayer small{font:600 10px/1.2 var(--text);color:#d5b997;margin-top:2px}
+#quickStats{top:calc(env(safe-area-inset-top) + 57px)}
+#brStatus{border-radius:2px;border-color:#9f80666b;background:#161620ed;box-shadow:inset 0 1px 0 #b49a7838}
+#brStatus strong{color:#ead0b1}
+@media (max-width:1040px){
+ #overlay{--player-card-width:min(31vw,240px)}
+ #overlay #brStatus{
+  inset-inline:calc(env(safe-area-inset-left) + var(--player-card-width) + 18px)
+   calc(env(safe-area-inset-right) + clamp(84px,12vw,166px) + 20px);
+  transform:none;width:auto;max-width:none;justify-content:center;
+ }
+}
+@media (max-width:600px){
+ #overlay #brStatus{
+  top:calc(env(safe-area-inset-top) + 76px);
+  inset-inline:calc(env(safe-area-inset-left) + 10px) calc(env(safe-area-inset-right) + 108px);
+  flex-wrap:wrap;row-gap:3px;
+ }
+ #overlay #teamPanel,body.touchMode #overlay #teamPanel{top:calc(env(safe-area-inset-top) + 138px)}
+}
+#brStatus>span{color:#c6bbc2}
+#brWitness svg,#chestProgress svg,.hudTool svg{width:15px;height:15px;vertical-align:middle}
+#brWitness svg{color:#d9b989}
+#matchMap canvas{border:2px solid #bf9c74;box-shadow:0 0 0 2px #24202b,0 3px 8px #10101896}
+#openMap,#zoneClock,#hudTools button,#lootPrompt,#casting,#slowStatus{border-radius:2px;border-color:#827067;background:#1d1c28ec;color:#f4e6d2}
+#zoneClock{outline:1px solid #6e5c65;color:#e9c297}
+#matchActions .matchMeter{border-radius:1px;border-color:#7e6a60;background:#171620e8;height:20px}
+.matchMeter.health #hpbar{background:#46956a;box-shadow:inset 0 2px 0 #78be90}
+.matchMeter.mana #resourceBar{background:#407ca7;box-shadow:inset 0 2px 0 #80aed2}
+.matchMeter span{text-shadow:0 1px 2px #0e1018}
+#matchSlots .skill,.touchAct{border-radius:2px;border-color:#a3876e;background:#1d1c27e8;box-shadow:inset 0 0 0 2px #100e169c}
+#matchSlots .skill .sigil{padding:2px}
+.viSkillIcon{display:block;width:100%;height:100%;color:#e6c49f}
+#matchSlots .skill[data-phase=unavailable],.touchAct[data-phase=unavailable]{border-color:#655b66}
+#matchSlots .skill[data-phase=unavailable] .sigil,.touchAct[data-phase=unavailable] .touchIcon{opacity:.51}
+#matchSlots .skill[data-phase=cooldown],.touchAct[data-phase=cooldown]{border-color:#826588;background:#2a2033e8}
+#matchSlots .skill[data-phase=aiming],.touchAct[data-phase=aiming]{border-color:#f2c586;box-shadow:inset 0 0 0 2px #b7794bbd}
+#matchSlots .skill[data-phase=casting],.touchAct[data-phase=casting]{border-color:#c1a6de;background:#42334fe8;box-shadow:inset 0 0 0 2px #9675ac}
+.feedRow,.lootBadge{border-radius:1px;background:#17151eec}
+.feedOwn{background:#26382eea}
+.feedVictim{background:#492b37ee}
+.lootBadge{border-inline-start-width:3px;box-shadow:0 2px 6px #100e176e}
+.lootBadgeIcon{color:var(--loot-color)}
+#overlay .match-bulletin,#overlay .match-objective{background:#1e1925ed;box-shadow:0 1px 2px #12111a;color:#f1dbbc}
+#overlay .match-critical #hpbar,body.match-critical #hpbar{outline:none;background:#b36e58}
+#deviceSettings article{
+ width:min(640px,calc(100vw - 26px));max-height:calc(100dvh - 19px);display:flex;flex-direction:column;gap:0;color:var(--vi-paper);
+ padding:0;background-color:#201d2a;overflow:hidden
+}
+#deviceSettings .settingsHeading{position:static;margin:0;padding:10px 15px;background:#282231;border-color:#80695f}
+#deviceSettings .settingsHeading h2{font:800 clamp(24px,4vw,34px)/1 var(--display)}
+#deviceSettings .settingsHeading #deviceCloseX{border-radius:1px;background:#302936;color:#f5d9b8;border-color:#826c70}
+.viSettingsBody{display:grid;grid-template-columns:minmax(125px,29%) minmax(0,1fr);min-height:180px;max-height:min(54dvh,395px)}
+.viSettingsNav{padding:8px;display:grid;grid-auto-rows:minmax(33px,auto);align-content:start;gap:3px;border-inline-end:1px solid #635460;background:#211e2a;overflow:auto}
+#deviceSettings .viSettingsNav button{border-radius:1px;text-align:left;padding:6px 8px;background:none;border-color:transparent;font-size:12px;white-space:nowrap}
+#deviceSettings .viSettingsNav button[aria-selected=true]{background:#443341;border-color:#806660;color:#ffe2bc}
+.viSettingsSections{overflow:auto;overscroll-behavior:contain;min-width:0}
+.viSettingPanel{padding:11px 15px;display:grid;gap:8px;align-content:start}
+.viSettingPanel label,.viSettingPanel p{margin:0;line-height:1.32;white-space:normal}
+#deviceSettings .viSettingPanel :is(button,select){border-radius:1px;background:#302739;border-color:#69576c;color:#f2e3d0;padding:7px 8px;min-height:34px}
+#deviceSettings .viSettingPanel button:hover{background:#483448}
+#deviceSettings .viSettingPanel #graphicsSettings{padding:0;margin:0;border:none;background:none}
+#deviceSettings .viSettingPanel #graphicsSettings summary{display:none}
+.viSettingsFooter{display:flex;gap:5px;justify-content:flex-end;align-items:center;padding:8px 14px;background:#282231;border-top:1px solid #675560;flex-wrap:wrap}
+#deviceSettings .viSettingsFooter button{margin:0;width:auto;border-radius:1px;padding:7px 13px;background:#382d3d;border-color:#80686b;color:#f3dfc9}
+#deviceSettings .viSettingsFooter #deviceLeave{margin-right:auto}
+#brEnd{background:#15101bd8}
+#cosPanel,#deviceSettings article,#brEnd .window,#profileDialog,#freeWait{animation:viEnter .15s ease-out both}
+@keyframes viEnter{from{opacity:.65}to{opacity:1}}
+body:has(#brEnd:not([hidden])) :is(#overlay,#deviceSettingsBtn){visibility:hidden}
+#overlay.celebrating > :not(#victoryScene){visibility:hidden}
+#brEnd.cosWin{justify-content:flex-end;align-items:center;background:linear-gradient(90deg,#17101e25 25%,#17101e99 59%,#14101cdd)}
+#brEnd .window{position:relative;width:min(454px,91vw);padding:22px 25px;max-height:min(90dvh,570px);background-color:#211a26;text-align:left}
+#brEnd.cosWin .window{margin-right:clamp(15px,4vw,60px);border-color:#d2a476}
+#brEnd:not(.cosWin) .window{border-color:#916c73}
+#brEnd .lobbyTag{display:none}
+.viResultHead{display:grid;grid-template-columns:35px 1fr;gap:10px;align-items:center;border-bottom:1px solid #785a65;padding-bottom:10px}
+.viResultGlyph{width:35px;height:35px;color:#d69e96}
+.cosWin .viResultGlyph{color:#f0c58a}
+#brEnd h1{font:800 clamp(30px,5vw,53px)/.9 var(--display);margin:0;text-shadow:none;letter-spacing:.015em}
+#brEnd #resultRank{font:750 36px/1 var(--display);margin:10px 0;color:#efd5ad;text-shadow:none}
+#brEnd #resultStats{gap:1px;background:#69555d}
+#brEnd #resultStats div{background:#27212d;border-radius:0;padding:7px}
+#brEnd #resultStats strong{font:800 22px/1.05 var(--display);color:#f2e8da}
+#brEnd #resultStats small{font-size:9px;letter-spacing:0;color:#cbbfc6}
+#brEnd #cosReward{border-radius:1px;text-align:left;margin:9px 0 0;padding:7px 9px;background:#2e2530;border-color:#685057;gap:3px}
+#brEnd #cosReward strong{font:800 23px/1 var(--display)}
+#brEnd #cosReward small:last-child{display:none}
+#brEnd .toolbar{justify-content:flex-start;margin-top:11px}
+#victoryScene{background:#201929e8;border:1px solid #cfa375;border-inline-width:3px;border-radius:1px;box-shadow:0 4px 18px #110c21}
+#victoryScene strong{font:800 clamp(25px,5vw,55px)/1 var(--display);color:#ffdda0}
+#victoryScene button{background:#423041;border-radius:1px;border-color:#956f65}
+@media (max-height:550px) and (orientation:landscape), (max-width:790px){
+ #menuTopbar,body.touchMode.lobby-menu #menuTopbar{min-height:50px;padding:4px max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left));gap:4px}
+ #menuTabs .menuTab,body.touchMode.lobby-menu #menuTabs .menuTab{padding:5px 6px;font-size:clamp(13px,2.3vw,19px)}
+ #menuStory{margin-top:clamp(13px,5.6vh,33px)}
+ #menuHeadline,body.touchMode.lobby-menu #menuHeadline{font-size:clamp(30px,6.8vw,65px)}
+ #menuBottomRight,body.touchMode.lobby-menu #menuBottomRight{padding:8px;bottom:max(13px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));width:min(33vw,284px)}
+ #menuBottomRight #brStart{min-height:39px;font-size:26px}
+ #gameModes label{min-height:25px;padding:4px 5px 4px 18px}
+ #gameModes label::before{left:7px}
+ #cosPanel,body.touchMode.lobby-menu #cosPanel{padding:8px;width:min(47vw,410px)}
+ #cosPanel .cosFilters button{font-size:10px;min-height:26px;padding:3px 5px}
+ #cosPanel .cosItem{flex-wrap:nowrap}
+ .vi-equipped{bottom:clamp(31px,12vh,54px)}
+ .vi-equipped span{font-size:9px;padding:4px}
+ body.touchMode #viPlayer{top:5px;left:calc(env(safe-area-inset-left) + 6px);padding:2px 4px 2px 1px;max-width:25vw;min-width:58px}
+ body.touchMode #viWeaponIcon{width:23px;height:23px}
+ body.touchMode #viPlayer b{font-size:13px}
+ body.touchMode #viPlayer small{font-size:8px;margin-top:0}
+ body.touchMode #quickStats{top:38px}
+ body.touchMode #matchActions .matchMeter{height:13px}
+ body.touchMode .touchAct{border-radius:50%}
+ #deviceSettings .settingsHeading{padding:5px 10px}
+ #deviceSettings .settingsHeading #deviceCloseX{height:34px;width:34px}
+ .viSettingsBody{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);min-height:120px;max-height:calc(100dvh - 112px)}
+ .viSettingsNav{display:flex;gap:3px;padding:3px 5px;overflow:auto;border-bottom:1px solid #675660;border-inline-end:0}
+ #deviceSettings .viSettingsNav button{min-height:32px;font-size:11px;padding:4px 7px}
+ .viSettingPanel{padding:6px 10px;row-gap:4px}
+ .viSettingsFooter{padding:4px 9px}
+ #brEnd .window{padding:11px 14px;width:min(350px,91vw)}
+ #brEnd.cosWin .window{width:min(310px,55vw)}
+ #brEnd #resultRank{font-size:27px;margin:4px 0}
+ .viResultHead{padding-bottom:4px}
+}
+@media (max-width:550px){
+ body.touchMode #viPlayer small{display:none}
+}
+@media (prefers-reduced-motion:reduce){.viLoadMark,#cosPanel,#deviceSettings article,#brEnd .window,#profileDialog,#freeWait{animation:none}#eclipseLobby button,#cosPanel button,#deviceSettings button,#brEnd button{transition:none}}
+
+/* Beta Polish — keep the header and footer outside the scroll container. */
+#deviceSettingsBtn .settingsText{display:none}
+#deviceSettingsBtn .settingsIcon{display:grid;place-items:center}
+#deviceSettingsBtn .settingsIcon svg{display:block;width:19px;height:19px}
+#lobbyActions #deviceSettingsBtn{display:grid;place-items:center;min-width:36px;min-height:36px;padding:6px}
+#deviceSettings article{box-sizing:border-box;max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px)}
+#deviceSettings .settingsHeading,.viSettingsFooter{flex:0 0 auto}
+.viSettingsBody{flex:1 1 auto;min-height:0;grid-template-rows:minmax(0,1fr)}
+.viSettingsSections,.viSettingsNav{min-height:0;touch-action:pan-y}
+.viSettingsSections{overflow-y:auto;scroll-padding-bottom:12px}
+.viSettingPanel{padding-bottom:14px}
+#viPlayer #dropHelmet{display:grid;place-items:center;flex:none;pointer-events:auto;width:30px;height:30px;padding:3px;
+ border:1px solid #74616c;background:#302739;color:#ecd4af;border-radius:2px}
+#viPlayer #dropHelmet[hidden]{display:none}
+#viPlayer #dropHelmet svg{width:18px;height:18px}
+#freeWait.privateWaiting{box-sizing:border-box;max-height:calc(100dvh - 105px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#freeWait.privateWaiting #waitCount{overflow-wrap:anywhere}
+#freeWait.privateWaiting #privateOwner{justify-content:center}
+#teamParty li span:first-child{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-height:520px) and (orientation:landscape){
+ #deviceSettings article{max-height:calc(100dvh - 10px)}
+ .viSettingsBody{max-height:none}
+ #freeWait.privateWaiting{max-height:calc(100dvh - 88px);padding:6px 9px}
+}

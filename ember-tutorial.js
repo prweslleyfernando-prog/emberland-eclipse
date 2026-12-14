@@ -17,7 +17,7 @@
  document.body.append(panel);
  const lessons=[
   ['Movimente-se','Use WASD para andar pela arena.','Arraste o joystick para andar pela arena.'],
-  ['Equipe uma arma','Vá até o item marcado. Pressione F perto dele ou passe por cima para equipar.','Vá até o item marcado. Toque em Interagir ou passe por cima para equipar.'],
+  ['Equipe uma arma','Vá até o item marcado e pressione F para equipá-lo.','Vá até o item marcado e toque em Interagir para equipá-lo.'],
   ['Ataque o alvo','Mire no alvo e clique para atacar.','Arraste o botão de ataque na direção do alvo.'],
   ['Use uma habilidade','Pressione 1, 2 ou 3 para selecionar uma habilidade. Mire e clique para usar.','Toque em uma habilidade. Se ela pedir mira, arraste e solte.'],
   ['Pratique a esquiva','Pressione Espaço para esquivar.','Toque no botão de esquiva.'],

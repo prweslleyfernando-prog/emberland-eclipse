@@ -1,0 +1,12 @@
+#equipmentContext[hidden]{display:none}
+#equipmentContext{position:absolute;top:100%;left:0;z-index:7;display:grid;gap:3px;min-width:164px;padding:4px;background:#241e2cf7;border:1px solid #806373;border-radius:2px;pointer-events:auto}
+#equipmentContext button{display:flex;align-items:center;gap:5px;min-height:30px;white-space:nowrap;padding:3px 6px;color:#fbdfbb;background:#352b3b;border:1px solid #675363;text-align:left;font:630 11px Inter,sans-serif}
+#equipmentContext svg,#lootBadgeIcon svg,#dropHelmet svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#forgeSlots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;margin:5px 0 6px}
+#forgeSlots button{display:grid;place-items:center;padding:4px 2px;min-height:30px;font:680 clamp(8px,1.65vw,11px) Inter,system-ui;background:#302635;color:#ebd4c1;border:1px solid #715f6c;border-radius:1px}
+#forgeSlots button[aria-pressed=true]{background:#473546;border-color:#d5a675;color:#ffe3b6}
+#forgeSlots button:disabled{opacity:.75}
+#forgeLootPotential{max-width:min(46vw,290px);white-space:normal;line-height:1.28}
+body.touchMode #forgePanel{width:min(315px,46vw)}
+body.touchMode #equipmentContext button{min-height:36px}
+

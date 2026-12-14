@@ -4,7 +4,34 @@
   else globalThis.EmberNet=api;
 })(function createSimulation(){
   'use strict';
-  const HZ=20, STEP=1/HZ, ROOM_SIZE=24, WAIT_TICKS=15*HZ, PUBLIC_MIN_HUMANS=10, BUFFER_TICKS=2, SNAPSHOT_HZ=20, VERSION=4;
+  const T=typeof module==='object'&&module.exports?require('./team-rules'):globalThis.EmberTeams;
+  const R=typeof module==='object'&&module.exports?require('./battle-progression'):globalThis.EmberBattleProgression;
+  const bless=typeof module==='object'&&module.exports?require('./blessing-rules'):globalThis.EmberBlessings;
+  const HZ=20, STEP=1/HZ, ROOM_SIZE=24, WAIT_TICKS=15*HZ, PUBLIC_MIN_HUMANS=10, BUFFER_TICKS=2, SNAPSHOT_HZ=20, VERSION=9;
+  const isLootContainer=type=>type==='revive'||type==='chest'||type==='ancestral'||type==='sanctuary'||type==='crate'||type==='barrel'||type==='treasure';
+  const POTION_CAP=3, SPAWN_GRACE=3, MOB_RECOVERY=.30;
+  // Only hit tests use these margins. Weapon definitions and movement geometry remain unchanged.
+  const HITBOX_SCALE=1.15, HITBOX_MARGIN=.27*(HITBOX_SCALE-1);
+  function hitVolume(effect,target,humanoid,giant=target.giant){
+    const dx=target.x-effect.x,dy=target.y-effect.y,d2=dx*dx+dy*dy;
+    const extra=(giant?.37:0)+(humanoid?HITBOX_MARGIN:0);
+    if(effect.type==='area'||effect.type==='trap')return d2<=(effect.radius+extra)**2;
+    if(d2>(effect.range+extra)**2)return false;
+    if(d2<.01)return true;
+    const sx=Math.sin(effect.angle),sy=Math.cos(effect.angle),ahead=dx*sx+dy*sy;
+    if(effect.type==='cone')return ahead>=Math.sqrt(d2)*Math.cos(effect.arc)-(humanoid?HITBOX_MARGIN:0);
+    return ahead>=0&&Math.abs(dx*sy-dy*sx)<=effect.radius+(humanoid?HITBOX_MARGIN:0);
+  }
+  function shotHitRadius(radius,target,humanoid){
+    return (radius+(target.giant?.34:0))*(humanoid?HITBOX_SCALE:1);
+  }
+  function potionSpots(x,y,count,path){
+    return Array.from({length:count||0},(_,i)=>{
+      const angle=.4+i*2*Math.PI/POTION_CAP,dx=Math.cos(angle),dy=Math.sin(angle),d=path(x,y,dx,dy,.52,.14);
+      return [x+dx*d,y+dy*d];
+    });
+  }
+  const spawnMobClear=(x,y,mx,my,radius)=>Math.hypot(x-mx,y-my)>(radius||8.1)+1.5;
   const WAITING='WAITING', IN_MATCH='IN_MATCH', SANCTUARY_RADIUS=9.2;
   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
   const lerp=(a,b,f)=>a+(b-a)*f;
@@ -17,7 +44,32 @@
     return [x*scale,y*scale];
   }
 
-  function collider(walls,half){
+  function spatialIndex(entries,size=16){
+    const cells=new Map();
+    for(const entry of entries){
+      if(!Number.isFinite(entry.x)||!Number.isFinite(entry.y))continue;
+      const x=Math.floor(entry.x/size),y=Math.floor(entry.y/size);
+      let column=cells.get(x);
+      if(!column)cells.set(x,column=new Map());
+      let sector=column.get(y);
+      if(!sector)column.set(y,sector=[]);
+      sector.push(entry);
+    }
+    return function query(x0,y0,x1,y1,visit){
+      const left=Math.floor(x0/size),right=Math.floor(x1/size);
+      const top=Math.floor(y0/size),bottom=Math.floor(y1/size);
+      for(let x=left;x<=right;x++){
+        const column=cells.get(x);
+        if(!column)continue;
+        for(let y=top;y<=bottom;y++){
+          const sector=column.get(y);
+          if(sector)for(const entry of sector)visit(entry);
+        }
+      }
+    };
+  }
+
+  function collider(walls,half,water=null,terrain=null){
     const grid=new Map();
     const cell=(x,y)=>x+','+y;
     for(const w of walls){
@@ -31,7 +83,8 @@
       }
     }
     const can=(x,y,r=.22)=>{
-      if(!Number.isFinite(x)||!Number.isFinite(y)||x<r-half||y<r-half||x>=half-r||y>=half-r)return false;
+      if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+      if(terrain?!terrain.walkable(x,y,r):x<r-half||y<r-half||x>=half-r||y>=half-r)return false;
       for(const [wx,wy,hx,hy] of grid.get(cell(Math.floor(x/8),Math.floor(y/8)))||[]){
         const dx=Math.max(0,Math.abs(x-wx)-hx),dy=Math.max(0,Math.abs(y-wy)-hy);
         if(dx*dx+dy*dy<r*r)return false;
@@ -46,7 +99,13 @@
       }
       return d;
     };
-    return {can,path};
+    if(!terrain)return {can,path,water};
+    const line=(a,b)=>{
+      if(!terrain.spaces.same(a,b))return false;
+      const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);
+      return d<.08||path(a.x,a.y,dx/d,dy/d,d,.055)>=d-.02;
+    };
+    return {can,path,water,line,terrain};
   }
 
   function sanctuaryCollider(){
@@ -74,6 +133,22 @@
     }
   }
 
+  const SHALLOW_WATER_SPEED=.85;
+  const BRIDGES=[-82,-44,-18,6];
+  const SHALLOW_POOLS=[[-31,27,6,4],[-62,44,8,5],[-45,5,6,3],[-81,19,5,8]];
+  function riverX(y){return Math.round(Math.sin((y+24)*.11)*10-10);}
+  function waterTile(x,y){
+    const ix=Math.floor(x),iy=Math.floor(y);
+    if(Math.hypot(ix+.5,iy+.5)<18)return false;
+    if(iy>=-105&&iy<22&&Math.abs(ix-riverX(iy))<=2+(Math.abs(iy)%9===0))return true;
+    return SHALLOW_POOLS.some(([cx,cy,rx,ry])=>
+      ((ix+.5-cx)/rx)**2+((iy+.5-cy)/ry)**2<1);
+  }
+  function shallowWater(x,y){
+    if(!waterTile(x,y))return false;
+    return !BRIDGES.some(by=>Math.abs(y-by)<1&&Math.abs(x-riverX(by))<4.1);
+  }
+  const equipment=typeof module==='object'&&module.exports?require('./equipment-rules'):globalThis.EmberEquipment;
   function walk(actor,input,geometry,tick,dt=STEP){
     if(actor.dead||actor.root>tick)return;
     if(actor.motion){
@@ -87,7 +162,7 @@
     const [dx,dy]=direction(input.x,input.y);
     const action=actor.action;
     const active=action&&!(tick>action.end);
-    const speed=4.6*(actor.slow>tick?.70:1)*(active?moveSpeed(action,tick):1);
+    const speed=4.6*(actor.down?(T?.parameters.crawl??.28):1)*(actor.slow>tick?.70:1)*(active?moveSpeed(action,tick):1)*bless.pace(actor.bless,actor.boots,!actor.down&&!active&&tick/HZ>=(actor.bootCombat||0),geometry.water?.(actor.x,actor.y)?SHALLOW_WATER_SPEED:1);
     slide(actor,dx*speed*dt,dy*speed*dt,geometry);
     if(!active&&Math.hypot(dx,dy)>.02)actor.a=Math.atan2(dx,dy);
   }
@@ -201,6 +276,27 @@
     return Math.max(view,Math.min(target,view+dt*HZ*rate));
   }
 
+  const ECLIPSE_STAGES=Object.freeze([
+    [0,182],[180,182],[305,148],[385,148],[505,116],[575,116],[675,82],
+    [745,82],[840,53],[900,53],[980,27],[1030,27],[1100,12],[1160,12],[1260,0]
+  ].map(Object.freeze));
+  const ECLIPSE_WARNING=22;
+  const ECLIPSE_GRACE=ECLIPSE_STAGES[1][0];
+  const openingContact=(seconds,distance,sight)=>seconds>=R.settings.openingPursuit||distance<=sight*.72;
+  function eclipseState(stages,tick,center){
+    const time=Math.max(0,tick/HZ);
+    const last=stages.length-1;
+    const region=zoneAt(stages,tick,center);
+    let i=0;
+    while(i<last&&stages[i+1][0]<=time)i++;
+    const closing=i<last&&stages[i][1]!==stages[i+1][1];
+    const nextStep=closing?i:i+1;
+    const next=nextStep<last?zoneAt(stages,stages[nextStep+1][0]*HZ,center):null;
+    const close=next?stages[nextStep][0]:null;
+    const remaining=next?Math.max(0,stages[closing?i+1:nextStep][0]-time):0;
+    const phase=time<stages[2][0]?0:time<stages[8][0]?1:2;
+    return {...region,next,close,closing,remaining,phase,warning:!closing&&next!==null&&remaining<=ECLIPSE_WARNING};
+  }
   function zoneAt(stages,tick,center){
     const time=tick/HZ;
     let i=0;
@@ -216,5 +312,5 @@
     return ()=>{n^=n<<13;n^=n>>>17;n^=n<<5;return (n>>>0)/4294967296;};
   }
 
-  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,SNAPSHOT_HZ,VERSION,WAITING,IN_MATCH,clamp,lerp,angleMix,direction,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,attackPackets,controlGrace,guardDamage,healFromHit,predictionError,presentationTick,zoneAt,worldRandom};
+  return {HZ,STEP,ROOM_SIZE,WAIT_TICKS,PUBLIC_MIN_HUMANS,BUFFER_TICKS,SNAPSHOT_HZ,VERSION,WAITING,IN_MATCH,isLootContainer,POTION_CAP,SPAWN_GRACE,MOB_RECOVERY,hitVolume,shotHitRadius,potionSpots,spawnMobClear,clamp,lerp,angleMix,direction,spatialIndex,collider,sanctuaryCollider,slide,walk,castTicks,basicTicks,attackPackets,controlGrace,guardDamage,healFromHit,predictionError,presentationTick,zoneAt,eclipseState,SHALLOW_WATER_SPEED,BRIDGES,riverX,waterTile,shallowWater,ECLIPSE_STAGES,ECLIPSE_GRACE,ECLIPSE_WARNING,openingContact,worldRandom};
 });

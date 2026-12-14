@@ -810,13 +810,17 @@
     }
   }
 ];
+  const team=typeof module==='object'&&module.exports?require('./team-rules'):globalThis.EmberTeams;
+  if(team)weapons[team.staffId]=team.staff;
+  const forge=typeof module==='object'&&module.exports?require('./forge-rules'):globalThis.EmberForge;
+  const equipment=typeof module==='object'&&module.exports?require('./equipment-rules'):globalThis.EmberEquipment;
   const rules={
   "maxHealth": 120,
   "maxMana": 100,
   "manaRegen": 9.4,
   "heal": 45,
   "potionSeconds": 0.55,
-  "rarityStep": 0.065,
+  "rarityStep": forge.multipliers[1]-1,
   "armorStep": 0.012,
   "fortSeconds": 2.7,
   "fortFactor": 0.55
@@ -829,13 +833,17 @@
   const tierOrder=[0,1,0,2,1,0,1,0,2,1,0,1,0,1,0,2,0,1,0,1];
   const botTier=index=>botTiers[tierOrder[index%tierOrder.length]];
   const interval=(range,rng)=>range[0]+(range[1]-range[0])*rng();
-  const power=(id,rank,base)=>base*(1+(rank||0)*rules.rarityStep)*(weapons[id]?.scale??1);
-  const weaponDamageUnits=(item,id=item?.id)=>item?.damageUnits??Math.round(power(id,item?.rank,weapons[id]?.damage??0)*1000);
+  const power=(id,rank,base,item)=>base*forge.index(rank,forge.effective(item))*(weapons[id]?.scale??1);
+  function weaponDamageUnits(item,id=item?.id){
+    const common=power(id,0,weapons[id]?.damage??0)*1000;
+    const base=item?.damageUnits??Math.round(common*forge.index(item?.rank));
+    return Math.round(base+common*(forge.benefit(item,'damage')-forge.index(item?.rank)));
+  }
   function rollWeapon(item,used,random=Math.random){
     if(item?.kind!=='weapon'||item.damageUnits!=null)return item;
-    const base=weaponDamageUnits(item);
-    // Adjacent ranks are 6.5% apart. A 2.5% roll on either side keeps their bands separate.
-    const width=Math.floor(base*.025);
+    const base=weaponDamageUnits({...item,natural:0,enhance:0});
+    // Keep the individual damage roll separate from later personal investment.
+    const width=Math.floor(base*.014);
     const size=2*width+1;
     const first=Math.min(size-1,Math.floor(random()*size));
     for(let i=0;i<size;i++){
@@ -846,25 +854,18 @@
     }
     throw Error('Weapon damage range exhausted');
   }
-  const helmets=[
-    {name:'Capacete de Couro',min:300,max:500,color:'#ac7049',trim:'#e0af79'},
-    {name:'Capacete de Ferro',min:600,max:900,color:'#78838f',trim:'#b1bfce'},
-    {name:'Capacete de Aço',min:1000,max:1400,color:'#8caec7',trim:'#e4c489'}
-  ];
+  const helmets=equipment.helmets;
   function rollHelmet(item,random=Math.random){
     if(item?.kind!=='helmet'||item.protection!=null)return item;
     const spec=helmets[item.id];
     return {...item,protection:spec.min+Math.floor(random()*(spec.max-spec.min+1))};
   }
-  function helmetLoot(random=Math.random){
-    const value=random(),id=value<.55?0:value<.87?1:2;
-    return rollHelmet({kind:'helmet',id,rank:id},random);
-  }
-  const helmetDefense=item=>item?.protection/10000||0;
-  const defense=item=>item&&armor[item.id]?armor[item.id].def+item.rank*rules.armorStep:0;
+  function helmetLoot(random=Math.random){return rollHelmet(equipment.roll('helmet',random),random);}
+  const helmetDefense=equipment.guard;
+  const defense=item=>item&&armor[item.id]?equipment.armor(item,armor[item.id].def,rules.armorStep):0;
   const mitigation=(item,weaponId,fortified,breached=false,helmet=null)=>{
     const remaining=(1-defense(item))*(1-helmetDefense(helmet))*(1-(weapons[weaponId]?.guard??0))*(fortified?rules.fortFactor:1);
-    return breached?remaining+(1-remaining)*.40:remaining;
+    return Math.max(1-equipment.caps.reduction,breached?remaining+(1-remaining)*.40:remaining);
   };
   function nickname(value){
     if(typeof value!=='string')return '';

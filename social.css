@@ -1,0 +1,194 @@
+#socialOpen svg,#socialDialog svg,#socialGroupSummary svg,.socialStageTag svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round;flex:none}
+#socialOpen,#socialGroupSummary{display:inline-flex;align-items:center;justify-content:center;gap:5px}
+#socialOpen{position:relative}
+#socialOpen #socialBadge{background:#e2b176;color:#231b25;font:750 10px Inter;padding:1px 4px}
+#socialBadge[hidden],#socialQueue[hidden],#socialGroupSummary[hidden]{display:none}
+#socialDialog{padding:0;margin:auto;color:#efdfcf;background:#23202b;border:1px solid #745f68;border-top:2px solid #c99a69;width:min(94vw,620px);max-width:94vw;max-height:calc(100vh - 18px);max-height:calc(100dvh - 18px);overflow:hidden;font:500 13px Inter,system-ui,sans-serif;box-shadow:0 15px 55px #171320aa}
+#socialDialog[open]{display:flex;flex-direction:column}
+#socialDialog::backdrop{background:#100e18aa}
+#socialDialog header,#socialTabs,#socialStatus{flex:none}
+#socialDialog header{display:flex;align-items:center;justify-content:space-between;padding:7px 13px;background:#2d2533}
+#socialDialog h2,#socialDialog h3{font:750 25px/1 "Barlow Condensed",system-ui;color:#f1d9bf;margin:0}
+#socialDialog h3{font-size:19px;margin:12px 0 4px}
+#socialDialog #socialClose{font-size:22px;min-width:34px;padding:0}
+#socialTabs{display:flex;gap:5px;padding:5px 10px;border-block:1px solid #574858}
+#socialDialog button,#socialDialog select,#socialQueue button,#socialGroupSummary{color:#f6e4d1;background:#302837;border:1px solid #806772;border-radius:2px;padding:4px 8px;min-height:34px}
+#socialDialog button{display:inline-flex;align-items:center;justify-content:center;gap:4px;font:630 12px Inter,system-ui}
+#socialDialog [aria-current]{background:#443445;border-color:#a17d68;color:#ffe0ae}
+#socialDialog button:disabled{opacity:.56}
+#socialBody{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:8px 12px 12px}
+#socialBody p{color:#d9c9c6;margin:5px 0 10px}
+#socialDialog ul{padding:0;margin:0;list-style:none}
+#socialDialog li,.socialSearch{display:flex;gap:6px;justify-content:space-between;align-items:center}
+#socialDialog li{padding:5px;background:#2c2532;border-bottom:1px solid #514351;min-height:33px}
+.socialName{display:flex;align-items:center;min-width:0;gap:5px;flex-wrap:wrap}
+.socialName b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:205px}
+.socialName small{color:#d1beb4;font-size:10px}
+.socialActions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.socialGroupActions{justify-content:flex-start}
+.socialSearch input{border:1px solid #796575;background:#1c1923;color:#f2e4d8;min-height:32px;min-width:0;flex:1;padding:4px 7px;border-radius:2px;font:500 14px Inter,system-ui;user-select:text;touch-action:auto}
+#socialBody details{color:#dfc5ad;font-size:11px;margin-top:5px}
+#socialBody details code{display:inline-block;margin-right:5px;max-width:100%;overflow-wrap:anywhere;user-select:all}
+#socialStatus{color:#fbd6a7;margin:0 12px;font-size:12px;padding-block:5px}
+#socialStatus:empty{padding:0}
+#socialQueue{display:flex;gap:5px;flex-wrap:wrap;align-items:center;font:650 11px Inter,system-ui;color:#edcfac;padding:4px 0}
+#socialQueue b{font-variant-numeric:tabular-nums}
+#socialQueue button,#socialGroupSummary{font:650 11px Inter,system-ui;min-height:30px}
+#socialStageLabels{pointer-events:none;position:absolute;inset:0}
+.socialStageTag{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;gap:4px;max-width:21vw;
+ white-space:nowrap;padding:4px 6px;background:#191621e8;border:1px solid #776174;color:#f4dec8;font:700 11px/1 Inter,system-ui}
+.socialStageTag b{max-width:11vw;overflow:hidden;text-overflow:ellipsis}
+.socialStageTag small{font-size:9px;color:#ddc3ad}
+.socialStageTag[data-ready=true] small{color:#9be0bb}
+.socialStageTag svg{display:none;color:#edbd7f}
+.socialStageTag[data-leader=true] svg{display:block;width:12px;height:12px}
+@media(max-height:540px),(max-width:630px){
+ #socialDialog button,#socialDialog select{min-height:36px}
+ #socialBody{padding:6px 8px 9px}
+ .socialSearch input{font-size:16px}
+ .socialActions{flex:0 1 auto}
+ .socialName b{max-width:25vw}
+ .socialStageTag{font-size:9px;padding:3px}
+ .socialStageTag small{font-size:8px}
+}
+
+body.hasSocialGroup #menuBottomRight :is(#teamModeLabel,#gameModes,#privateJoin){display:none}
+@media (orientation:portrait){ .socialStageTag{--social-tag-top:105px} }
+
+
+/* Main lobby and group stage */
+#menuLogoWrap[hidden],#socialStageLabels[hidden],.lobbySlot[hidden],#lobbyActionReason[hidden],
+#socialInvite[hidden],#lobbyModeDialog #teamModeLabel[hidden]{display:none!important}
+#menuTopbar{display:grid;grid-template-columns:minmax(145px,1fr) auto minmax(0,1fr) auto auto;align-items:center;
+ gap:clamp(6px,1.25vw,20px);min-height:70px;padding:8px max(18px,env(safe-area-inset-right)) 8px max(18px,env(safe-area-inset-left))}
+#menuTopbar #profileEdit{margin:0;justify-self:start;width:min(100%,230px);min-width:0;max-height:64px;background:#23212a;
+ padding:6px 9px;border:0;border-left:2px solid #c99465;box-shadow:none;justify-content:flex-start}
+#menuTopbar #profileAvatar{width:43px;height:43px;flex:none}
+#menuTopbar #profileEdit>span:nth-child(2){min-width:0}
+#menuTopbar #profileNickname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuTopbar .progLobbySummary{margin:2px 0 0}
+#menuTopbar #menuTabs{margin:0;width:auto;order:0;min-width:0;white-space:nowrap;gap:clamp(2px,.6vw,9px)}
+#menuTopbar #menuTabs button{padding:5px clamp(9px,1.15vw,20px);min-height:40px}
+#menuTopbar #menuWallet{display:flex;justify-self:end;min-width:0;margin:0}
+#menuTopbar #fullscreenLobby{justify-self:end;margin:0}
+#resumeMatch{min-height:38px;width:100%;padding:6px 10px;margin-bottom:5px}
+#menuStageDecor{touch-action:none;-webkit-user-select:none;user-select:none}
+#menuTopbar #lobbyActions{position:static;justify-self:end;display:flex;gap:6px}
+#socialOpen{border:1px solid #675965;background:#282530;color:#ead8c8;min-height:38px;padding:6px 8px;cursor:pointer}
+#socialOpen #socialBadge{position:absolute;top:-4px;right:-5px;border-radius:8px}
+#lobbyContent{top:clamp(105px,17vh,190px);left:max(20px,env(safe-area-inset-left));width:min(19vw,260px);pointer-events:none}
+#lobbyBulletin{max-width:215px;padding:8px 0 0 13px;border-left:1px solid #bd987680;text-shadow:0 2px 9px #110e14}
+.lobbyKicker{color:#e0ae81;font:750 16px/1 "Barlow Condensed",Inter,system-ui}
+#lobbyBulletin h2{margin:8px 0 6px;font:750 clamp(19px,2vw,29px)/1 "Barlow Condensed",Inter,system-ui;color:#f2dfcf}
+#lobbyBulletin p{margin:0;color:#e3d0c4;font:550 13px/1.55 Inter,system-ui}
+body:has(#menuTabs [data-tab=jogar].active) #eclipseLobby .vi-equipped{display:none}
+body.lobby-menu #menuBottomRight{left:auto;right:max(19px,env(safe-area-inset-right));bottom:max(26px,env(safe-area-inset-bottom));
+ width:clamp(205px,24vw,322px);border:0;padding:0;gap:6px;box-shadow:none;background:none;z-index:4}
+#menuBottomRight::before{display:none}
+#lobbyModeOpen{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;
+ gap:12px;padding:8px 11px;min-height:47px;border:1px solid #6d5b64;background:#211d28ed;color:#f2e1d0}
+#lobbyModeOpen small,#lobbyModeOpen b{display:block}
+#lobbyModeOpen small{color:#d0ae92;font:700 11px/1.2 Inter,system-ui}
+#lobbyModeOpen b{margin-top:2px;font:750 clamp(16px,1.75vw,23px)/1.08 "Barlow Condensed",Inter,system-ui}
+#lobbyModeOpen i{font:500 25px/1 Inter,system-ui;color:#eac08a}
+#menuBottomRight #brStart{font-size:clamp(22px,2.6vw,36px);min-height:49px;letter-spacing:.02em}
+#menuBottomRight #brStart:disabled{opacity:.66;cursor:default}
+#lobbyPartyControls{display:flex;justify-content:flex-end}
+#lobbyPartyControls:has(button[hidden]){display:none}
+ #lobbyPartyControls #socialGroupSummary svg{width:14px;height:14px;color:#e4bc95}
+#lobbyPartyControls button,#socialQueue button{border:1px solid #76606b;background:#24202ce8;color:#f0ddcc;
+ padding:4px 8px;min-height:32px;font:650 11px Inter,system-ui}
+#lobbyActionReason{margin:0;padding:4px 7px;color:#f0cfad;background:#201c28e8;text-align:right;font:650 11px/1.2 Inter,system-ui}
+#socialQueue{padding:0;justify-content:flex-end}
+#socialStageLabels{z-index:3;pointer-events:none}
+.socialStageTag{display:grid;grid-template-columns:auto auto;justify-content:center;gap:4px 5px;
+ width:max-content;min-width:68px;max-width:21vw;padding:5px 9px;border:0;border-top:1px solid #c49b79a0;
+ transform:translate(-50%,0);background:#191623e8;text-align:center;text-shadow:0 1px #141019}
+.socialStageTag b{max-width:16vw;font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.socialStageTag small,.socialStageTag .socialTitle{grid-column:1/-1}
+.socialStageTag small:empty,.socialStageTag .socialTitle:empty{display:none}
+.socialStageTag .socialTitle{color:#dab98f;font-size:9px;overflow:hidden;text-overflow:ellipsis}
+.socialStageTag.isLocal{border-color:#daae77;background:#221c2aee}
+.lobbySlot{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;display:grid;place-items:center;
+ width:clamp(53px,7vw,95px);aspect-ratio:1;border-radius:50%;border:1px solid #b59a8abe;color:#f7d6ad;
+ background:#221d2b98;box-shadow:0 0 0 5px #211b2859,inset 0 0 0 4px #dfae7714;cursor:pointer}
+.lobbySlot:hover,.lobbySlot:focus-visible{background:#423046c9;border-color:#f0c28f}
+.lobbySlot:disabled{opacity:.57;cursor:default}
+.lobbySlot svg{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round}
+.lobbySlot span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+
+/* Dialogs, Settings and invitations */
+.lobbyDialog{padding:12px;background:#211e29;color:#efdfd1;border:1px solid #786372;border-top:2px solid #c69668;
+ width:min(490px,94vw);max-height:90dvh;overflow:auto;font:500 13px Inter,system-ui;box-shadow:0 10px 55px #0c0911a6}
+.lobbyDialog::backdrop{background:#100e18b8}
+.lobbyDialog>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.lobbyDialog h2{margin:0;color:#f0d6bb;font:750 28px/1 "Barlow Condensed",Inter,system-ui}
+.lobbyDialog button,.lobbyDialog select{min-height:36px;padding:5px 10px;background:#35303c;color:#f4e1d2;
+ border:1px solid #796571;font:650 13px Inter,system-ui;cursor:pointer}
+.lobbyDialog>header button{min-width:40px;font-size:20px}
+#lobbyModeDialog #gameModes{margin:0 0 9px;padding:9px 11px;border:1px solid #635461;background:#272330}
+#lobbyModeDialog .gameModeOptions{display:grid;gap:5px}
+#lobbyModeDialog .gameModeOptions label{position:relative;display:flex;gap:8px;align-items:center;
+ min-height:40px;padding:4px 8px;color:#efdfd1;cursor:pointer}
+#lobbyModeDialog .gameModeOptions input{accent-color:#e2b683}
+#lobbyModeDialog .gameModeOptions label:has(input:checked){background:#422f3b}
+#lobbyModeDialog #teamModeLabel{margin-bottom:11px}
+#lobbyModeDialog>button,#lobbyCreateRoom{min-height:39px;background:#dfab75;color:#201723;font-weight:750}
+#lobbyCustomDialog #privateJoin{margin:10px 0 0;display:flex;gap:7px}
+#lobbyCustomDialog #privateJoin[hidden]{display:none}
+#lobbyCustomDialog #privateCode{width:95px;min-height:35px;background:#17151f;color:#fff1e1;border:1px solid #806875}
+#lobbyPreferences{display:grid;gap:7px}
+#lobbyPreferences h3{margin:0}
+#lobbyPreferences .entryAccess label:has(#menuLanguage){display:none}
+#lobbyPreferences .entryAccess{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#lobbyPreferences #onlineSetup summary{display:flex;justify-content:flex-start}
+#lobbyPreferences #onlineSetup .onlineFields{position:static;width:auto;margin-top:4px}
+#socialDialog #socialTabs{flex-wrap:wrap}
+#socialDialog #socialStatus{max-height:48px;overflow:auto}
+.socialMore[open]{display:grid;gap:4px}
+#socialDialog .socialMore summary{cursor:pointer;padding:3px 10px;color:#f5d3a8;font-size:18px}
+.publicCareer{display:grid;gap:7px}
+.socialAvatar{display:grid;place-items:center;width:39px;height:39px;flex:none;background:#3c2d44;color:#f6c488;
+ clip-path:polygon(50% 0,96% 23%,96% 72%,50% 100%,4% 72%,4% 23%);font:800 16px "Barlow Condensed",Inter,system-ui}
+.socialAvatar svg{width:75%;height:75%}
+#socialInvite{position:fixed;right:max(14px,env(safe-area-inset-right));top:max(79px,env(safe-area-inset-top));z-index:12;
+ display:flex;flex-wrap:wrap;align-items:center;gap:7px;width:min(305px,48vw);padding:10px;border-left:3px solid #ddb182;
+ background:#251f2df5;color:#f4dfcd;box-shadow:0 4px 16px #130e1caa;font:650 12px Inter,system-ui}
+#socialInvite>div:not(.inviteActions){display:grid;gap:3px;min-width:0}
+#socialInvite>div>span{font-size:11px;color:#e4bf9d}
+#socialInvite .inviteActions{display:flex;align-items:center;gap:7px;flex-basis:100%}
+.inviteActions button{min-height:33px;padding:4px 9px;background:#382d3e;color:#f5e0cf;border:1px solid #8b6d70}
+.inviteActions button:first-child{background:#dbac80;color:#201622}
+.inviteActions time{margin-left:auto;color:#e6bb97;font-variant-numeric:tabular-nums}
+#socialInvite.inMatch{pointer-events:none;top:auto;bottom:22%;right:auto;left:12px;max-width:245px;padding:5px 7px;opacity:.84}
+@media(max-width:920px){
+ #menuTopbar #menuWallet .currency small,#socialOpen>span{display:none}
+ #lobbyContent{left:13px;width:min(20vw,165px)}
+ #lobbyBulletin{padding-left:7px}
+ #lobbyBulletin p{font-size:11px}
+}
+@media(max-height:530px),(max-width:740px){
+ body.touchMode.lobby-menu #menuTopbar,#menuTopbar{grid-template-columns:minmax(0,1fr) auto auto auto auto;
+  min-height:47px;gap:5px;padding:4px max(7px,env(safe-area-inset-right)) 4px max(7px,env(safe-area-inset-left))}
+ #menuTopbar #fullscreenLobby{display:grid;place-items:center;width:36px;height:36px;padding:4px}
+ #menuTopbar #profileEdit{padding:2px 3px;gap:3px;min-height:38px}
+ #menuTopbar #profileAvatar{width:31px;height:31px}
+ #menuTopbar #profileEdit small{font-size:9px}
+ #menuTopbar .progLobbySummary progress,#menuTopbar .progLobbyTitle{display:none}
+ #menuTopbar #menuTabs button{padding:3px 5px;min-height:36px;font-size:clamp(13px,2.3vw,20px)}
+ #menuTopbar #menuWallet{gap:2px}
+ #menuTopbar #menuWallet .currency{padding:2px 4px;min-width:0}
+ #menuTopbar #menuWallet .currency b{font-size:14px}
+ #menuTopbar #lobbyActions{gap:3px}
+ #socialOpen{min-width:34px;min-height:34px;padding:5px}
+ #lobbyContent{display:none}
+ body.touchMode.lobby-menu #menuBottomRight,body.lobby-menu #menuBottomRight{
+  width:clamp(143px,25vw,233px);bottom:max(9px,env(safe-area-inset-bottom));right:max(8px,env(safe-area-inset-right));padding:0}
+ #menuBottomRight #brStart{min-height:42px;font-size:clamp(17px,3vw,25px)}
+ #lobbyModeOpen{min-height:40px;padding:5px 7px}
+ #lobbyActionReason{font-size:10px}
+ .socialStageTag{padding:3px 5px;max-width:19vw}
+ .socialStageTag b{font-size:10px}
+ #socialInvite{top:55px;right:8px}
+}
+

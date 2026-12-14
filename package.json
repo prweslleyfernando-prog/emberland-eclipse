@@ -1,13 +1,14 @@
 {
   "name": "emberland-eclipse",
-  "version": "0.7.0",
+  "version": "0.8.9-hotfix.5",
+  "gameVersion": "0.8.9.5",
   "private": true,
-  "description": "EMBERLAND: ECLIPSE — COMBAT EVOLUTION",
+  "description": "EMBERLAND: ECLIPSE — 0.8.9.5 — Stability & Quality of Life",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "test": "node --test"
   },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.13.0" },
   "dependencies": { "ws": "^8.18.3" }
 }

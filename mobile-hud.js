@@ -10,12 +10,13 @@
     emotes:'<path d="M20 11a8 8 0 1 1-4-7m-8 9c2 2 4 2 6 0m-6-3h.1m5.8 0h.1m5-8 1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3Z"/>',
     potion:'<path d="M9 3h6v3H9zm1 3v4l-5 6a3 3 0 0 0 2 5h10a3 3 0 0 0 2-5l-5-6V6m-7 9h10m-6 1v4m-2-2h4"/>',
     chest:'<path d="M3 11V8a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v3M3 11h18v9H3zm7-1h4v5h-4zM6 6v4m12-4v4"/>',
-    loot:'<path d="m12 3 6 5v7l-6 6-6-6V8zm-6 5 6 4 6-4m-6 4v9m-9-8v5m-2-2 2 2 2-2"/>'
+    portal:'<path d="M4 21V4h12v17M2 21h16m-6-9h10m-4-4 4 4-4 4"/>',
+     loot:'<path d="m12 3 6 5v7l-6 6-6-6V8zm-6 5 6 4 6-4m-6 4v9m-9-8v5m-2-2 2 2 2-2"/>'
   };
   const icon=name=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+art[name]+'</svg>';
   const controls=new Map();
   const defaultNames={stick:'Joystick',s0:'Habilidade 1',s1:'Habilidade 2',s2:'Habilidade 3',s3:'Habilidade 4',
-    attack:'Ataque',potion:'Poção',emotes:'Emotes',dodge:'Esquiva',loot:'Interação contextual'};
+    attack:'Ataque',potion:'Poção',emotes:'Emotes',dodge:'Esquiva',loot:'Interação contextual',blessing:'Dádiva ativa'};
   const knownKeys=Object.keys(defaultNames);
   stick.dataset.control='stick';controls.set('stick',stick);
   for(const button of touchBtns){
@@ -86,16 +87,17 @@
         if(visualLoadout[slot]!==label){button.setAttribute('aria-label',label);visualLoadout[slot]=label;}
       }
     }
-    const interact=controls.get('loot'),cache=gameplay()&&phaseBR==='match'&&!mobile.hidden?nearbyLoot():null;
-    interact.hidden=!cache;
-    const kind=cache?.type==='chest'?'chest':cache?'loot':null;
+    const interact=controls.get('loot'),available=gameplay()&&phaseBR==='match'&&!mobile.hidden;
+    const door=available?EmberExpanseClient.portalHint():null,cache=available&&!door?nearbyLoot():null;
+    interact.hidden=!door&&!cache;
+    const kind=door?'portal':cache?.type==='chest'?'chest':cache?'loot':null;
     const appeared=kind!==null&&lastInteraction===null;
     if(kind!==lastInteraction){
       lastInteraction=kind;
       if(kind)interact.querySelector('.touchIcon').innerHTML=icon(kind);
     }
-    if(cache){
-      const label=cache.type==='chest'?'Segure para abrir':'Coletar';
+    if(door||cache){
+      const label=door?EmberExpanseClient.portalLabel(door):cache.type==='chest'?'Segure para abrir':'Coletar';
       interact.setAttribute('aria-label',label);
       interact.querySelector('.touchName').textContent=label;
     }
@@ -127,6 +129,8 @@
   }
   window.addEventListener('pointerdown',event=>{
     if(event.target!==cv||event.pointerType!=='touch'||!touchAllowed()||cameraPointer)return;
+    if(globalThis.EmberTeamUI?.allyPointer(event)){event.preventDefault();event.stopImmediatePropagation();return;}
+    globalThis.EmberTeamUI?.touchLoot(event);
     cameraPointer={id:event.pointerId,x:event.clientX,y:event.clientY,originX:event.clientX,originY:event.clientY,moved:false};
     globalThis.EmberFocus?.touch(event);
     try{cv.setPointerCapture(event.pointerId);}catch{}
@@ -136,6 +140,7 @@
   window.addEventListener('pointermove',event=>{
     const pointer=cameraPointer;
     if(pointer?.id!==event.pointerId)return;
+    globalThis.EmberTeamUI?.touchLoot(event);
     globalThis.EmberFocus?.touch(event);
     if(!touchAllowed()){cameraPointer=null;return;}
     if(pointer.moved||Math.hypot(event.clientX-pointer.originX,event.clientY-pointer.originY)>6){
@@ -146,7 +151,7 @@
     pointer.x=event.clientX;pointer.y=event.clientY;
     event.preventDefault();event.stopImmediatePropagation();
   },{capture:true,passive:false});
-  for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,stopCamera,true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])window.addEventListener(type,event=>{globalThis.EmberTeamUI?.touchLoot(event);stopCamera(event);},true);
 
   function blockGesture(event){
     if(gameplay()&&(event.target===cv||event.target===mini||event.target instanceof Node&&mobile.contains(event.target)))event.preventDefault();
